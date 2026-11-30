@@ -409,12 +409,13 @@ public static class Orders
                 """, new { body.ItemId, b = o.BranchId }, tx);
             if (item.Id == Guid.Empty || !item.Active || !item.IsSold) throw new DomainException("This item isn't on the menu here.");
             if (item.SoldOutDate == o.BusinessDate) throw new DomainException($"{item.Name} is sold out today.");
-            if (item.ErpPriced && item.BranchPrice is null) throw new DomainException($"{item.Name} has no price in FACTS for this outlet yet.");
-            if (item.NeedsPrice && item.BranchPrice is null) throw new DomainException($"{item.Name} has no price yet. A manager sets it under Menu.");
             CheckQty(qty, item.Decimals, item.Name);
             // A FACTS-linked delivery platform's bill: the item sells at the platform's FACTS price, or not at all there.
+            // The outlet price isn't needed then (a branch that sells only through platforms may have none).
             var plat = await PlatformPrices.ForAsync(c, tx, o.BranchId, o.PlatformId, item.Id);
             if (plat.Applies && plat.Price is null) throw new DomainException($"{item.Name} has no {plat.Platform} price in FACTS.");
+            if (!plat.Applies && item.ErpPriced && item.BranchPrice is null) throw new DomainException($"{item.Name} has no price in FACTS for this outlet yet.");
+            if (!plat.Applies && item.NeedsPrice && item.BranchPrice is null) throw new DomainException($"{item.Name} has no price yet. A manager sets it under Menu.");
             // Modifiers: options must belong to the item's groups at this branch (each branch has its own), within each group's least and most choices.
             var groups = (await c.QueryAsync<(Guid Id, string Name, int Min, int Max)>("""
                 select g.id, g.name, coalesce(m.min_select, g.min_select), coalesce(m.max_select, g.max_select) from menu_item_modifier m join modifier_group g on g.id = m.group_id

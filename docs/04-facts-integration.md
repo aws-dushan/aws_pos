@@ -50,7 +50,7 @@ in `item_unit`, the stock unit with `per_unit` 1):
 
 - Bills, returns and wastage go to FACTS in that unit, and FACTS converts to its stock unit: 1 PCS of Sprite takes
   0.33 LTR off stock. Each bill line keeps the unit it was sold in (`order_line.erp_unit`), so a later return goes in the same unit.
-- Prices are not converted: the outlet price in FACTS (Sprite 7.00 in price type OP1) is the price of one sold item.
+- Prices are not converted: the outlet price in FACTS (Sprite 7.00 in price type OP1) is the price of one sold item. On a FACTS-linked platform's bill the platform's CPL50 price is used instead, and the outlet price may be missing.
 - Stock read from FACTS is counted in the sold unit (7.92 LTR of Sprite = 24 PCS), so the till's stock left, short-stock
   blocking and the stock report all count cans. Wastage and stock returns recorded in another unit are converted
   (`sold_qty()`).

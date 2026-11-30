@@ -415,7 +415,7 @@ Prices cannot be typed on the Menu for FACTS items: **Price at (branch)** comes 
 
 **Prices** sets the selling prices of the items enabled for selling at this branch, at the outlet and on each delivery platform, and posts them in FACTS. The prices are the selling prices with VAT, exactly as the till charges them: 7.00 here is 7.00 on the bill. It needs the **Change selling prices** permission (Roles), which branch managers and head office have.
 
-1. Open **Prices**. Each row is an item: its outlet price, then one price per platform (Talabat, Deliveroo …). An empty cell (—) means no price: the item can't be sold there. A long list scrolls inside its box, with the column headings and the item name kept in view.
+1. Open **Prices**. Each row is an item: its outlet price, then one price per platform (Talabat, Deliveroo …). An empty cell (—) means no price: the item can't be sold there. A delivery platform's order needs only that platform's price, so a branch that sells only through platforms can leave the outlet price empty. A long list scrolls inside its box, with the column headings and the item name kept in view.
 2. Type the new prices. Changed cells are highlighted with the old price underneath. **Missing on a platform** lists the items without a price on some platform.
 3. Tap **Post to FACTS…**, add a remark if you like, and **Post to FACTS**. The outlet prices go in as one outlet price import (OSMPI) and the platform prices as one price list (CPL50) per platform, posted straight away as the branch's FACTS user for price posting. The till has the new prices a few seconds later: until then the button shows **Updating the till…**.
 
@@ -742,7 +742,7 @@ Most messages say what to do. The ones staff ask about most:
 | Today's business day was already closed | A manager with the reopen right reopens it under Day & shifts. |
 | Close the open shift(s) first: (name) on (till) | Close those shifts before closing the day. |
 | You already have a shift open on another register | Close that shift first. |
-| (Item) has no price yet / has no price in FACTS for this outlet yet | The price must be set in FACTS (the branch's price type). Sell something else meanwhile. |
+| (Item) has no price yet / has no price in FACTS for this outlet yet | The price must be set in FACTS (the branch's price type). Sell something else meanwhile. On a delivery platform's order only the platform's price is needed. |
 | (Item) is sold out today / Not enough stock in FACTS / Not enough (ingredient) | The branch blocks selling beyond stock. Receive or check the stock, or sell something else. |
 | Order #N is open on (till) | Tap **Take over** to work on it here. |
 | This went to the kitchen. Ask a supervisor to void it. | A supervisor voids sent items. |
