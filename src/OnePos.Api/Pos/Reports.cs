@@ -313,6 +313,8 @@ public static class Reports
 
                 var taken = collected.Where(x => x.Kind == "payment").ToList();
                 var back = collected.Where(x => x.Kind == "refund").ToList();
+                // Future orders' advances: why the collection and the sales of these days differ (see Advances).
+                var advances = await Advances.ForRangeAsync(c, tx, ids, f, t);
                 return new
                 {
                     from = f, to = t,
@@ -325,6 +327,7 @@ public static class Reports
                     {
                         payments = taken.Select(x => new { x.Label, x.Count, x.Amount }), refunds = back.Select(x => new { x.Label, x.Count, x.Amount }),
                         net = taken.Sum(x => x.Amount) - back.Sum(x => x.Amount),
+                        advances = advances.Select(x => new { x.Part, x.Branch, x.Ref, x.AdvanceNo, x.Method, x.CardType, x.Amount, x.TakenOn, x.InvoiceNo, x.State, x.StateDate }),
                     },
                     tax = tax.Select(x => new { x.Rate, x.Amount, x.Vat }),
                     pos = new { gross = sales.Total + sales.Discount, deduction = sales.Discount + notes.Total, net = sales.Total - notes.Total },

@@ -19,6 +19,7 @@ public static class Advances
         public string Part { get; set; } = "";             // taken | used | returned
         public Guid Key { get; set; }                       // the shift, or the day's branch (with Date)
         public DateOnly Date { get; set; }
+        public string? Branch { get; set; }                 // its branch code (Summary over several branches)
         public string? Ref { get; set; }                    // FO-EBL-01-000006
         public string? AdvanceNo { get; set; }
         public string Method { get; set; } = "";
@@ -105,6 +106,29 @@ public static class Advances
         var by = rows.GroupBy(r => r.Key).ToDictionary(g => g.Key, g => Group(g));
         return shiftIds.Distinct().ToDictionary(id => id, id => by.GetValueOrDefault(id) ?? Group([]));
     }
+
+    /// <summary>
+    /// Advances of a range of business days at some branches (Reports → Summary): taken in the range for a bill not sold in it,
+    /// taken before the range for a bill sold in it, and given back in the range for a cancelled order. One taken and collected
+    /// inside the range is in both the collection and the sales: not listed.
+    /// </summary>
+    public static async Task<List<Line>> ForRangeAsync(NpgsqlConnection c, NpgsqlTransaction tx, Guid[] ids, DateOnly f, DateOnly t) =>
+        (await c.QueryAsync<Line>($"""
+            select 'taken' as part, b.id as key, p.business_date as date, b.code as branch, {Cols}
+            from payment p join pos_order o on o.id = p.order_id join branch b on b.id = o.branch_id
+            where p.branch_id = any(@ids) and p.business_date between @f and @t and p.kind = 'payment' and p.is_advance
+              and not (o.status in ('paid','refunded') and o.business_date between @f and @t)
+            union all
+            select 'used', b.id, o.business_date, b.code, {Cols}
+            from pos_order o join payment p on p.order_id = o.id and p.kind = 'payment' and p.is_advance and p.business_date < @f join branch b on b.id = o.branch_id
+            where o.branch_id = any(@ids) and o.business_date between @f and @t and o.status in ('paid','refunded')
+            union all
+            select 'returned', b.id, p.business_date, b.code, {Cols}
+            from payment p join pos_order o on o.id = p.order_id join branch b on b.id = o.branch_id
+            where p.branch_id = any(@ids) and p.business_date between @f and @t and p.kind = 'refund' and p.is_advance
+              and not (o.status in ('paid','refunded') and o.business_date between @f and @t)
+            order by part, taken_on, ref
+            """, new { ids, f, t }, tx)).ToList();
 
     public static async Task<Report> ForShiftAsync(NpgsqlConnection c, NpgsqlTransaction tx, Guid shiftId) =>
         (await ForShiftsAsync(c, tx, [shiftId]))[shiftId];

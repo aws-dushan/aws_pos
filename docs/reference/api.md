@@ -387,7 +387,7 @@
 | Method | Path | Checks | Source |
 | --- | --- | --- | --- |
 | GET | `/api/reports/branch-comparison` | facts.post | src/OnePos.Api/Pos/BranchComparison.cs:70 |
-| GET | `/api/reports/days` | facts.post | src/OnePos.Api/Pos/Reports.cs:343 |
+| GET | `/api/reports/days` | facts.post | src/OnePos.Api/Pos/Reports.cs:346 |
 | GET | `/api/reports/exceptions` | reports.view | src/OnePos.Api/Pos/Exceptions.cs:45 |
 | GET | `/api/reports/gross-profit` | facts.post | src/OnePos.Api/Pos/GrossProfit.cs:39 |
 | GET | `/api/reports/invoices` | reports.view, facts.post | src/OnePos.Api/Pos/Reports.cs:134 |

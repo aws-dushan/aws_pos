@@ -2,7 +2,7 @@
 
 import type { ExportTable } from "@/lib/export";
 import { fmtIn } from "@/lib/num";
-import { fmtQty } from "@/lib/pos";
+import { cardLabel, fmtQty, METHOD_LABEL, type PayMethod } from "@/lib/pos";
 import { cn } from "@/lib/utils";
 import { TablePanel } from "@/components/kit";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -10,7 +10,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 /** The Summary report (admin and finance): what /reports/summary returns. */
 export type Summary = {
   sales: { orders: number; subtotal: number; discount: number; serviceCharge: number; vat: number; vatIncluded: boolean; billAmount: number; creditNotes: number; creditNoteCount: number; netSales: number };
-  collection: { payments: { label: string; count: number; amount: number }[]; refunds: { label: string; count: number; amount: number }[]; net: number };
+  collection: { payments: { label: string; count: number; amount: number }[]; refunds: { label: string; count: number; amount: number }[]; net: number;
+    /** Future orders' advances that make the collection differ from the sales of these days (reports from before have none). */
+    advances?: SummaryAdvance[] };
   tax: { rate: number; amount: number; vat: number }[];
   pos: { gross: number; deduction: number; net: number };
   cancelled: { bill: string; branch: string; amount: number; reason: string | null; by: string | null }[];
@@ -20,6 +22,13 @@ export type Summary = {
   discounts: { bill: string; branch: string; reference: string; amount: number }[];
   expenses: { type: string; day: string; branch: string; account: string | null; who: string; amount: number; memo: string | null }[];
 };
+
+/**
+ * A future order's advance: `taken` in these days for a bill not sold in them (collected later, waiting, cancelled); `used` before
+ * these days for a bill sold in them; `returned` given back in these days for a cancelled order.
+ */
+type SummaryAdvance = { part: "taken" | "used" | "returned"; branch: string; ref: string | null; advanceNo: string | null; method: PayMethod; cardType: string | null;
+  amount: number; takenOn: string; invoiceNo: string | null; state: "collected" | "waiting" | "cancelled"; stateDate: string | null };
 
 const money = (n: number) => fmtIn(n, 2);
 const sum = <T,>(xs: T[], f: (x: T) => number) => xs.reduce((t, x) => t + f(x), 0);
@@ -42,6 +51,20 @@ export function summarySections(s: Summary, many: boolean): ExportTable[] {
     ...s.collection.refunds.map((x) => [`Refund: ${x.label}`, x.count, money(-x.amount)]),
     ["Total, net collection", "", money(s.collection.net)],
   ];
+  // Future orders' advances: taken here for a bill outside these days (out), taken before them for a bill sold here (in), given back
+  // for a cancelled order (in, it was never a sale); then what was collected for these days' sales, which matches the net sales.
+  const adv = s.collection.advances ?? [];
+  const part = (k: SummaryAdvance["part"]) => adv.filter((x) => x.part === k);
+  if (adv.length) {
+    const lines: [SummaryAdvance["part"], string, number][] = [
+      ["taken", "Advances taken for a bill outside these days", -1], ["used", "Paid by advance before these days", 1], ["returned", "Advances given back (cancelled orders)", 1]];
+    for (const [k, label, sign] of lines) if (part(k).length) collection.push([label, part(k).length, money(sign * sum(part(k), (x) => x.amount))]);
+    collection.push(["Total, collected for these sales", "", money(s.collection.net - sum(part("taken"), (x) => x.amount) + sum(part("used"), (x) => x.amount) + sum(part("returned"), (x) => x.amount))]);
+  }
+  const how = (x: SummaryAdvance) => cardLabel(x.cardType) ?? METHOD_LABEL[x.method] ?? x.method;
+  const what = (x: SummaryAdvance) => x.part === "used" ? `Paid by advance before${x.invoiceNo ? `, bill ${x.invoiceNo}` : ""}`
+    : x.part === "returned" ? "Given back (cancelled)"
+    : x.state === "collected" ? `Billed ${x.stateDate ? day(x.stateDate) : ""}${x.invoiceNo ? ` (${x.invoiceNo})` : ""}` : x.state === "waiting" ? `To collect ${x.stateDate ? day(x.stateDate) : ""}` : "Cancelled";
   // Each cashier's bills, then their subtotal.
   const bills: (string | number)[][] = [];
   for (const name of [...new Set(s.bills.map((x) => x.cashier))]) {
@@ -53,6 +76,9 @@ export function summarySections(s: Summary, many: boolean): ExportTable[] {
   return [
     { title: "Sales", head: ["Description", "Qty", "Amount"], rows: sales },
     { title: "Collection", head: ["Payment", "Count", "Amount"], rows: collection },
+    ...(adv.length ? [{ title: "Future orders' advances", head: ["Future order", ...br(["Branch"]), "Advance taken", "Paid by", "Bill", "Amount"], rows: [
+      ...adv.map((x) => [x.ref ?? x.advanceNo ?? "—", ...br([x.branch]), day(x.takenOn), how(x), what(x), money(x.part === "taken" ? -x.amount : x.amount)]),
+      ["Total", ...br([""]), "", "", `${adv.length} advances`, money(sum(adv, (x) => (x.part === "taken" ? -x.amount : x.amount)))]] }] : []),
     { title: "Tax", head: ["VAT rate", "Amount before VAT", "VAT"], rows: [
       ...s.tax.map((x) => [`${fmtIn(x.rate, 2)}%`, money(x.amount), money(x.vat)]),
       ["Total", money(sum(s.tax, (x) => x.amount)), money(sum(s.tax, (x) => x.vat))]] },

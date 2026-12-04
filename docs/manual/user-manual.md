@@ -268,6 +268,7 @@ So the day an advance is taken has more payments than sales, and the collection 
 | Orders | A collected bill paid by an advance on an earlier day shows **Advance 96.00 paid 30 Nov** under its total. |
 | Reports → Invoices | **Paid by** names it: **Advance 30 Nov Mastercard 96.00**. |
 | Reports → Finance invoices | **Payment type** names it: **Advance 30 Nov · Mastercard**. |
+| Reports → Summary | Under **Collection**, after **Total, net collection**: **Advances taken for a bill outside these days** (−), **Paid by advance before these days** (+), **Advances given back (cancelled orders)** (+) and **Total, collected for these sales**, which matches **Total, net sales**. A **Future orders' advances** table lists each one: FO number, the day it was taken, how it was paid, and the bill (billed when, to collect when, or cancelled). An advance taken and collected within the chosen days is in both the collection and the sales, so it isn't listed. The Excel export has the same. |
 
 A shift's sales are the bills it took a payment for other than an advance; a bill paid in full by its advance is in no shift's sales, and its advance shows in the shift that took it.
 
