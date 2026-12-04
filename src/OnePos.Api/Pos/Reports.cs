@@ -154,7 +154,9 @@ public static class Reports
                            coalesce(cu.display_name, ou.display_name) as cashier, r.name as till,
                            (select coalesce(sum(l.qty), 0) from order_line l where l.order_id = o.id and not l.is_void) as items,
                            o.subtotal as gross, o.discount_total as discount, o.vat, o.total as net, o.refunded,
-                           (select string_agg(case p.method when 'card' then coalesce(initcap(regexp_replace(p.card_type, '^\S+\s+', '')), 'Card') when 'platform' then coalesce(dp.name, 'Platform')
+                           -- An advance taken on an earlier day says so: "Advance 30 Nov Visa 96.00" (paid then, not on the bill's day).
+                           (select string_agg(case when p.is_advance and p.business_date < o.business_date then 'Advance ' || to_char(p.business_date, 'FMDD Mon') || ' ' else '' end
+                                              || case p.method when 'card' then coalesce(initcap(regexp_replace(p.card_type, '^\S+\s+', '')), 'Card') when 'platform' then coalesce(dp.name, 'Platform')
                                                              else initcap(p.method) end || ' ' || to_char(p.amount, 'FM999999990.00'), ' · ' order by p.at)
                               from payment p where p.order_id = o.id and p.kind = 'payment') as paid_by,
                            (select e.status from erp_post e where e.order_id = o.id and e.kind = 'invoice' order by e.created_at desc limit 1) as facts,
@@ -174,7 +176,8 @@ public static class Reports
                 // Each payment of those bills, named as in Paid by.
                 var pays = await c.QueryAsync<InvoicePayment>("""
                     select p.order_id, case p.method when 'card' then coalesce(initcap(regexp_replace(p.card_type, '^\S+\s+', '')), 'Card') when 'platform' then coalesce(dp.name, 'Platform')
-                                                      else initcap(p.method) end as type, p.amount
+                                                      else initcap(p.method) end as type, p.amount,
+                           case when p.is_advance and p.business_date < o.business_date then p.business_date end as advance_on
                     from payment p join pos_order o on o.id = p.order_id
                     left join delivery_platform dp on dp.id = o.platform_id
                     where o.branch_id = any(@ids) and o.business_date between @f and @t and o.status in ('paid', 'refunded', 'void') and o.invoice_no is not null
@@ -370,10 +373,13 @@ public static class Reports
                 static JsonElement? Json(string? z) => z is null ? null : JsonDocument.Parse(z).RootElement;
                 // Each day's cash still to deposit (Cash to bank), for the reports' cash block.
                 var toBank = await CashToBank.AsOfManyAsync(c, tx, days.Select(x => (x.BranchId, x.Date)).Concat(shifts.Select(x => (x.BranchId, x.Date))).ToList());
+                // Future orders' advances, worked out fresh (a stored Z doesn't know what its advances' orders became later).
+                var dayAdvances = await Advances.ForDaysAsync(c, tx, days.Select(x => (x.BranchId, x.Date)).ToList());
+                var shiftAdvances = await Advances.ForShiftsAsync(c, tx, shifts.Select(x => x.Id).ToList());
                 return new
                 {
-                    days = days.Select(x => new { x.Id, x.Date, x.Branch, x.ClosedAt, x.ClosedByName, x.Reopened, z = Json(x.Z), toBank = toBank.GetValueOrDefault((x.BranchId, x.Date)) }),
-                    shifts = shifts.Select(x => new { x.Id, x.Date, x.Branch, x.RegisterName, x.UserName, x.OpenedAt, x.ClosedAt, x.Status, x.OpeningFloat, x.ExpectedCash, x.CountedCash, x.Variance, x.ApprovedByName, x.Sales, z = Json(x.Z), toBank = toBank.GetValueOrDefault((x.BranchId, x.Date)) }),
+                    days = days.Select(x => new { x.Id, x.Date, x.Branch, x.ClosedAt, x.ClosedByName, x.Reopened, z = Json(x.Z), toBank = toBank.GetValueOrDefault((x.BranchId, x.Date)), advances = dayAdvances.GetValueOrDefault((x.BranchId, x.Date)) }),
+                    shifts = shifts.Select(x => new { x.Id, x.Date, x.Branch, x.RegisterName, x.UserName, x.OpenedAt, x.ClosedAt, x.Status, x.OpeningFloat, x.ExpectedCash, x.CountedCash, x.Variance, x.ApprovedByName, x.Sales, z = Json(x.Z), toBank = toBank.GetValueOrDefault((x.BranchId, x.Date)), advances = shiftAdvances.GetValueOrDefault(x.Id) }),
                 };
             });
         });
@@ -405,6 +411,8 @@ public static class Reports
     public sealed class InvoicePayment
     {
         public Guid OrderId { get; set; } public string Type { get; set; } = ""; public decimal Amount { get; set; }
+        /// <summary>An advance taken on an earlier day than the bill's: that day.</summary>
+        public DateOnly? AdvanceOn { get; set; }
     }
 
     public sealed class ReturnRow

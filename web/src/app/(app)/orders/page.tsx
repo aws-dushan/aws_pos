@@ -93,6 +93,12 @@ function Orders() {
                   <TableCell className="text-sm text-muted-foreground">{o.registerName ?? "Back office"} · {o.openedByName}</TableCell>
                   <TableCell className="text-right font-medium tabular-nums">
                     {money(o.total)}{o.refunded > 0 && <div className="text-xs font-normal text-violet-600">−{money(o.refunded)} refunded</div>}
+                    {/* Paid by an advance on an earlier day: that money is in that day's payments, not this day's. */}
+                    {!!o.advanceEarlier && o.advanceOn && (
+                      <div className="text-xs font-normal text-amber-700 dark:text-amber-400">
+                        Advance {money(o.advanceEarlier)} paid {new Date(o.advanceOn).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell><ObjectStatus className={STATUS[o.status].tone}>{STATUS[o.status].label}</ObjectStatus></TableCell>
                   <TableCell className="pr-5 text-right">

@@ -260,6 +260,17 @@ An order for a later day (a cake for Saturday): the customer pays an advance now
 
 The advance counts in the shift and day it was taken; the balance in the day it is collected. On collection the order takes that day's next order number. The tax invoice is dated the collection day and shows each advance with its date and number, then the balance as paid.
 
+So the day an advance is taken has more payments than sales, and the collection day has more sales than payments. Every place shows why:
+
+| Where | What it shows |
+| --- | --- |
+| Shift and day X/Z reports | Under **How we were paid**, **Future orders' advances**: **− Taken for a later bill** (each FO number, how it was paid, and when it was billed or is to be collected, or cancelled), **+ Paid earlier by advance** (each FO number, its bill and the day the advance was taken), **+ Advance given back (cancelled)**, then **= Paid for this day's sales** (a shift: **= Paid for my sales**), which matches the sales. Closed days show it too, up to date. |
+| Orders | A collected bill paid by an advance on an earlier day shows **Advance 96.00 paid 30 Nov** under its total. |
+| Reports → Invoices | **Paid by** names it: **Advance 30 Nov Mastercard 96.00**. |
+| Reports → Finance invoices | **Payment type** names it: **Advance 30 Nov · Mastercard**. |
+
+A shift's sales are the bills it took a payment for other than an advance; a bill paid in full by its advance is in no shift's sales, and its advance shows in the shift that took it.
+
 ![The tax invoice on collection: the advance, then the balance](images/future-invoice.jpg)
 
 **Cancel** (⊘): give a reason. The advance goes back in cash from your drawer, the card part too (never back to the card); a voucher advance comes back as a new voucher. The order is voided. As with returning a bill, an advance taken on an earlier day needs a manager.
@@ -304,7 +315,7 @@ A bank deposit is recorded only here, on the till, before the shift is counted: 
 | Block | Answers |
 | --- | --- |
 | 1. What we sold | Net sales, by order type (delivery platforms on one line, named underneath), discounts, returns, VAT |
-| 2. How we were paid | Card (by card type), platforms (they pay the outlet), cash and the rest; the total matches the sales |
+| 2. How we were paid | Card (by card type), platforms (they pay the outlet), cash and the rest; the total matches the sales. Where future orders' advances were taken, used or given back, they are listed underneath with **= Paid for this day's sales** (see Future orders) |
 | Opening check | Only when the first shift of the day on a till was checked against its last closing count: **Same as last close ✓**, or the last closing count, what it opened with, the difference and the reason |
 | 3. Cash drawer | A sum from the **opening count**: + cash sales, − returns, every cash in, cash out, safe drop and bank deposit with its reason, = what the drawer should hold; the count at close and the difference (each cashier underneath); **Still to deposit**, as on Cash to bank. The day report adds a **float check**: the branch's fixed float (usual float per till) + still to deposit = what the drawer should hold, against the count, so a float spent and not yet topped up shows as **Float short by**. The opening check asks whether money left the drawer between closing and opening; the float check asks whether the whole fixed float is there. A drawer that closed and opened with the same 1,800 against a 2,000 float passes the opening check and shows **Float short by 200.00** until it is topped up |
 | 4. Also | Voids, wastage, give-aways, cash in and out |

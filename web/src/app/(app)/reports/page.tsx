@@ -8,7 +8,7 @@ import { ReceiptDialog } from "@/components/pos-payment";
 import { SummaryView, summarySections, type Summary } from "@/components/summary-report";
 import { ComparisonView, comparisonSections, type Comparison } from "@/components/branch-comparison";
 import { cellNumber, FilterBar, FilterHeading, useTableView } from "@/components/table-filters";
-import { dayReportLines, ReportDialog, SHIFT_STATUS, shiftReportLines, type DayReport, type ShiftReport, type ShiftStatus, type ToBank } from "@/components/shift";
+import { dayReportLines, ReportDialog, SHIFT_STATUS, shiftReportLines, type DayReport, type ShiftReport, type ShiftStatus, type ToBank, type AdvanceReport } from "@/components/shift";
 import type { ReceiptLine } from "@/lib/device";
 import { toast } from "sonner";
 import { fmtIn } from "@/lib/num";
@@ -67,7 +67,8 @@ type Inv = {
   status: "paid" | "refunded" | "void"; cashier: string | null; till: string | null; items: number;
   gross: number; discount: number; vat: number; net: number; refunded: number; paidBy: string | null; facts: string | null; customer?: string | null;
 };
-type InvPay = { orderId: string; type: string; amount: number };
+/** `advanceOn`: a future order's advance taken on an earlier day than the bill's. */
+type InvPay = { orderId: string; type: string; amount: number; advanceOn?: string | null };
 type Ret = {
   id: string; orderId: string; number: string; invoiceNo: string | null; businessDate: string; branch: string; kind: "bill" | "items" | "amount"; reason: string;
   total: number; vat: number; at: string; cashier: string | null; till: string | null; billTotal: number; billAt: string | null; backBy: string | null;
@@ -75,9 +76,9 @@ type Ret = {
 };
 const RET_KIND: Record<Ret["kind"], string> = { bill: "Whole bill", items: "Items", amount: "Amount" };
 type ClosedDays = {
-  days: { id: string; date: string; branch: string; closedAt: string | null; closedByName: string | null; reopened: number; z: DayReport | null; toBank?: ToBank | null }[];
+  days: { id: string; date: string; branch: string; closedAt: string | null; closedByName: string | null; reopened: number; z: DayReport | null; toBank?: ToBank | null; advances?: AdvanceReport | null }[];
   shifts: { id: string; date: string; branch: string; registerName: string; userName: string; openedAt: string; closedAt: string | null; status: ShiftStatus; openingFloat: number;
-    expectedCash: number | null; countedCash: number | null; variance: number | null; approvedByName: string | null; sales: number; z: ShiftReport | null; toBank?: ToBank | null }[];
+    expectedCash: number | null; countedCash: number | null; variance: number | null; approvedByName: string | null; sales: number; z: ShiftReport | null; toBank?: ToBank | null; advances?: AdvanceReport | null }[];
 };
 type InvKind = "all" | "notPosted";
 const FACTS_LABEL: Record<string, string> = { posted: "Posted", pending: "Waiting", waiting: "Waiting", failed: "Failed", skipped: "Skipped" };
@@ -144,9 +145,9 @@ export default function ReportsPage() {
   const [zLines, setZLines] = useState<ReceiptLine[] | null>(null);
   const zTitle = (code: string) => `${company?.name ?? ""} · ${code}`;
   const zOf = (i: number): ReceiptLine[] | null => {
-    if (dayKind === "days") { const x = cd.data?.days[i]; return x?.z ? dayReportLines({ ...x.z, status: "closed", toBank: x.toBank ?? x.z.toBank }, zTitle(x.branch)) : null; }
+    if (dayKind === "days") { const x = cd.data?.days[i]; return x?.z ? dayReportLines({ ...x.z, status: "closed", toBank: x.toBank ?? x.z.toBank, advances: x.advances ?? x.z.advances }, zTitle(x.branch)) : null; }
     const x = cd.data?.shifts[i];
-    return x?.z ? shiftReportLines({ ...x.z, kind: "Z", toBank: x.toBank ?? x.z.toBank }, zTitle(x.branch)) : null;
+    return x?.z ? shiftReportLines({ ...x.z, kind: "Z", toBank: x.toBank ?? x.z.toBank, advances: x.advances ?? x.z.advances }, zTitle(x.branch)) : null;
   };
   // The bills shown: not yet in FACTS (waiting or failed; voids never go), and the search on number, cashier, platform order or method.
   const invRows = useMemo(() => {
@@ -233,7 +234,7 @@ export default function ReportsPage() {
           share: null, ids: finRows.map((r) => r.x.id),
           // Date and time apart (the branch's own time, as the bill has it), so Excel can filter on the day.
           rows: finRows.map(({ x, p }) => [x.invoiceNo, ...(many ? [x.branch] : []), billDay(x.at), x.at.slice(11, 16), x.platform ?? TYPE_LABEL[x.orderType], x.platformRef ?? "—", x.customer ?? "—", x.cashier ?? "—", x.till ?? "—",
-            fmtQty(x.items), money(x.gross), money(x.discount), money(x.vat), money(x.net), money(x.refunded), p ? money(p.amount) : "—", p?.type ?? "—", invStatus(x), x.facts ? FACTS_LABEL[x.facts] ?? x.facts : "—"]),
+            fmtQty(x.items), money(x.gross), money(x.discount), money(x.vat), money(x.net), money(x.refunded), p ? money(p.amount) : "—", p ? (p.advanceOn ? `Advance ${shortDay(p.advanceOn)} · ${p.type}` : p.type) : "—", invStatus(x), x.facts ? FACTS_LABEL[x.facts] ?? x.facts : "—"]),
         };
       }
       case "gp": {

@@ -90,6 +90,8 @@ export type Order = {
   guests: number | null; customerId: string | null;
   /** A delivery platform's order (Talabat, Deliveroo…): the platform and its order number. */
   platformId: string | null; platformRef: string | null; platformName: string | null; platformCommission: number | null;
+  /** Lists only: a collected future order's advances taken on an earlier day than the bill's (paid then, not on this day), and that day. */
+  advanceEarlier?: number; advanceOn?: string | null;
   customerName: string | null; customerPhone: string | null; deliveryAddress: string | null; note: string | null;
   /** The bill discount: % or AED, named when picked from the list or a platform's offer; who/why in the note. */
   discountAmount: number; discountSource: "cashier" | "typed" | "platform" | "customer" | null; discountName: string | null; discountNote: string | null;

@@ -219,10 +219,11 @@ public static class Days
             from payment p left join pos_order o on o.id = p.order_id left join delivery_platform dp on dp.id = o.platform_id
             where p.shift_id = @shiftId group by 1, 2, 3, 4 order by 1, 3, 4
             """, new { shiftId }, tx)).Select(m => new { m.Method, m.Kind, m.Platform, m.CardType, m.Amount, m.Count });
-        // The orders paid in this shift by type, each delivery platform apart from the branch's own delivery.
+        // The orders paid in this shift by type, each delivery platform apart from the branch's own delivery. A future order's advance
+        // alone doesn't make it this shift's sale (see Advances): its advance is listed instead.
         var byType = (await c.QueryAsync<(string Type, string? Platform, int Orders, decimal Amount)>("""
             select o.order_type, dp.name, count(*)::int, sum(o.total) from pos_order o left join delivery_platform dp on dp.id = o.platform_id
-            where o.id in (select order_id from payment where shift_id = @shiftId and kind = 'payment') and o.status in ('paid','refunded')
+            where o.id in (select order_id from payment where shift_id = @shiftId and kind = 'payment' and not is_advance) and o.status in ('paid','refunded')
             group by 1, 2 order by 1, 2 nulls first
             """, new { shiftId }, tx)).Select(t => new { t.Type, t.Platform, t.Orders, t.Amount });
         var movements = await c.QueryAsync<(string Kind, decimal Amount, string Reason, DateTime At)>(
@@ -240,7 +241,12 @@ public static class Days
         {
             kind = s.Status == "open" ? "X" : "Z", shift = s, cash, expected,
             payments = methods, byType, movements = movements.Select(m => new { m.Kind, m.Amount, m.Reason, m.At }), byCashier,
-            orders = await c.ExecuteScalarAsync<int>("select count(distinct order_id)::int from payment where shift_id = @shiftId and kind = 'payment'", new { shiftId }, tx),
+            orders = await c.ExecuteScalarAsync<int>("""
+                select count(distinct p.order_id)::int from payment p join pos_order o on o.id = p.order_id
+                where p.shift_id = @shiftId and p.kind = 'payment' and not p.is_advance and o.status in ('paid','refunded')
+                """, new { shiftId }, tx),
+            // Future orders' advances taken, used and given back in this shift: why its payments and sales differ.
+            advances = await Advances.ForShiftAsync(c, tx, shiftId),
             // The branch's cash still to deposit on the shift's day (Cash to bank), shown under the drawer.
             toBank = await ToBankOfShiftAsync(c, tx, shiftId),
         };
@@ -355,6 +361,8 @@ public static class Days
             netSales = sales.Gross - notes.Total,
             byType = byType.Select(t => new { t.Type, t.Platform, t.Orders, t.Amount }),
             payments = methods.Select(m => new { m.Method, m.Kind, m.Platform, m.CardType, m.Amount }),
+            // Future orders' advances taken, used and given back that day: why its payments and sales differ.
+            advances = await Advances.ForDayAsync(c, tx, day.BranchId, day.Date),
             voids = new { voids.Count, voids.Value },
             shifts = shifts.Select(s => new { s.Id, s.RegisterName, s.UserName, s.Status, s.OpeningFloat, s.ExpectedCash, s.CountedCash, s.Variance }),
             variance = shifts.Sum(s => s.Variance ?? 0),
@@ -460,6 +468,8 @@ public static class Days
                     """, new { b = scope.Branch }, tx)).ToList();
                 // Each closed day's cash still to deposit (Cash to bank), shown in its Z report.
                 var recentToBank = await CashToBank.AsOfManyAsync(c, tx, recent.Select(r => (r.BranchId, r.Date)).ToList());
+                // Advances worked out fresh: a stored Z doesn't know what its advances' orders became later.
+                var recentAdvances = await Advances.ForDaysAsync(c, tx, recent.Select(r => (r.BranchId, r.Date)).ToList());
                 var myShift = await ShiftOfAsync(c, tx, scope.RegisterId, scope.UserId);
                 // Automatic close: when it closes (with any delay), whether the countdown is on, and whether it can wait longer.
                 DateTime? closesAt = null;
@@ -477,7 +487,7 @@ public static class Days
                     day, shifts, pending, myShiftId = myShift, registerId = scope.RegisterId,
                     report = day is null ? null : await DayReportAsync(c, tx, day),
                     recent = recent.Select(r => new { r.Id, r.Date, r.Status, r.OpenedAt, r.ClosedAt, r.OpenedByName, r.ClosedByName, r.Reopened, z = r.ZReport is null ? (JsonElement?)null : JsonDocument.Parse(r.ZReport).RootElement,
-                                                     toBank = recentToBank.GetValueOrDefault((r.BranchId, r.Date)) }),
+                                                     toBank = recentToBank.GetValueOrDefault((r.BranchId, r.Date)), advances = recentAdvances.GetValueOrDefault((r.BranchId, r.Date)) }),
                     canManage = scope.Can("day.manage") || (b.DayControl == "cashier" && scope.Can("day.shift")),
                     canReopen = scope.Can("day.reopen"),
                     canDeposit = scope.Can("day.manage") || scope.Can("day.deposit"),

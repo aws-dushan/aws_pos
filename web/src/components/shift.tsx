@@ -47,6 +47,8 @@ export type ShiftReport = {
   byCashier?: { name: string; cash: number; total: number; payments: number }[];
   /** The branch's cash to bank on the shift's day (still to deposit). */
   toBank?: ToBank | null;
+  /** Future orders' advances taken, used and given back in the shift (reports from before have none). */
+  advances?: AdvanceReport | null;
 };
 export type DayReport = {
   date: string; status: string; netSales: number; variance: number; depositTotal: number;
@@ -75,11 +77,13 @@ export type DayReport = {
   noSales?: number;
   /** The branch's cash to bank on that day (still to deposit). */
   toBank?: ToBank | null;
+  /** Future orders' advances taken, used and given back that day (reports from before have none). */
+  advances?: AdvanceReport | null;
 };
 export type DayInfo = {
   dayControl: "manual" | "automatic" | "cashier"; defaultFloat: number; tolerance: number; openOrdersAtClose: "carry" | "void_unsent"; autoOpen: string; autoClose: string;
   day: DayRow | null; shifts: ShiftRow[]; pending: ShiftRow[]; myShiftId: string | null; registerId: string | null; report: DayReport | null;
-  recent: (DayRow & { z: DayReport | null; toBank?: ToBank | null })[]; canManage: boolean; canReopen: boolean; canDeposit: boolean;
+  recent: (DayRow & { z: DayReport | null; toBank?: ToBank | null; advances?: AdvanceReport | null })[]; canManage: boolean; canReopen: boolean; canDeposit: boolean;
   /** Automatic close: when the day closes (with any delay); closingAt: the countdown is on and ends then. */
   closesAt: string | null; closingAt: string | null; delayedMinutes: number; canDelay: boolean; delayStep: number;
   /** A shift opened on this till now is counted against this (null: against the usual float). */
@@ -347,6 +351,46 @@ function paidLines(ps: PayLine[]): ReceiptLine[] {
   return out;
 }
 
+/**
+ * A future order's advance: money taken on one day (or shift) for a bill counted in the sales of another, the day it's collected.
+ * `taken`: here, for a bill not sold here (waiting, collected later, cancelled); `used`: earlier, for a bill sold here;
+ * `returned`: given back here for a cancelled order.
+ */
+type AdvanceLine = { ref: string | null; advanceNo: string | null; method: PayMethod; cardType: string | null; amount: number; takenOn: string;
+  invoiceNo: string | null; state: "collected" | "waiting" | "cancelled"; stateDate: string | null };
+export type AdvanceReport = { taken: AdvanceLine[]; used: AdvanceLine[]; returned: AdvanceLine[] };
+
+const payTotal = (ps: PayLine[]) => ps.reduce((t, p) => t + (p.kind === "refund" ? -p.amount : p.amount), 0);
+const shortDay = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
+/**
+ * Under "how we were paid": the advances that make the payments differ from the sales, and what was paid for the sales here.
+ * Taken here for a later bill: out; taken earlier for a bill sold here: in; given back for a cancelled order: in (it was never a sale).
+ */
+function advanceLines(a: AdvanceReport | null | undefined, paid: number, forWhat: string): ReceiptLine[] {
+  if (!a || (!a.taken.length && !a.used.length && !a.returned.length)) return [];
+  const sum = (xs: AdvanceLine[]) => xs.reduce((t, x) => t + x.amount, 0);
+  const how = (x: AdvanceLine) => `${cardLabel(x.cardType) ?? METHOD_LABEL[x.method] ?? x.method} ${money(x.amount)}`;
+  const ref = (x: AdvanceLine) => x.ref ?? x.advanceNo ?? "Future order";
+  const out: ReceiptLine[] = [{ text: "FUTURE ORDERS' ADVANCES", bold: true }];
+  if (a.taken.length) {
+    out.push({ text: "− Taken for a later bill", right: money(sum(a.taken)) });
+    for (const x of a.taken)
+      out.push(small(`${ref(x)} · ${how(x)} · ${x.state === "collected" ? `billed ${x.stateDate ? shortDay(x.stateDate) : ""}${x.invoiceNo ? ` (${x.invoiceNo})` : ""}`
+        : x.state === "waiting" ? `to collect ${x.stateDate ? shortDay(x.stateDate) : ""}` : "cancelled"}`));
+  }
+  if (a.used.length) {
+    out.push({ text: "+ Paid earlier by advance", right: money(sum(a.used)) });
+    for (const x of a.used) out.push(small(`${ref(x)}${x.invoiceNo ? ` · bill ${x.invoiceNo}` : ""} · ${how(x)} taken ${shortDay(x.takenOn)}`));
+  }
+  if (a.returned.length) {
+    out.push({ text: "+ Advance given back (cancelled)", right: money(sum(a.returned)) });
+    for (const x of a.returned) out.push(small(`${ref(x)} · ${how(x)} taken ${shortDay(x.takenOn)}`));
+  }
+  out.push({ text: `= Paid for ${forWhat}`, right: money(paid - sum(a.taken) + sum(a.used) + sum(a.returned)), bold: true });
+  return out;
+}
+
 /** "Still to deposit" with how it came about (Cash to bank for the day). */
 function toBankLines(b: ToBank | null | undefined, label: string): ReceiptLine[] {
   if (!b) return [];
@@ -425,7 +469,7 @@ export function shiftReportLines(r: ShiftReport, title: string): ReceiptLine[] {
   ];
   const sold = (r.byType ?? []).reduce((t, x) => t + x.amount, 0);
   out.push({ text: "Sales", right: money(sold), bold: true }, { text: `   Bills ${r.orders}`, size: "small" }, ...soldLines(r.byType ?? []));
-  out.push({ rule: true }, { text: "2. HOW I WAS PAID", bold: true }, ...paidLines(r.payments));
+  out.push({ rule: true }, { text: "2. HOW I WAS PAID", bold: true }, ...paidLines(r.payments), ...advanceLines(r.advances, payTotal(r.payments), "my sales"));
   // A shared drawer: what each cashier took (payments less refunds), so the count can be talked through.
   if (s.sharedDrawer || (r.byCashier?.length ?? 0) > 1)
     for (const x of r.byCashier ?? []) out.push(small(`${x.name}: ${x.payments} bills ${money(x.total)}, cash ${money(x.cash)}`));
@@ -460,6 +504,7 @@ export function dayReportLines(z: DayReport, title: string): ReceiptLine[] {
     { rule: true },
     { text: "2. HOW WE WERE PAID", bold: true },
     ...paidLines(z.payments),
+    ...advanceLines(z.advances, payTotal(z.payments), "this day's sales"),
     { rule: true },
   ];
 

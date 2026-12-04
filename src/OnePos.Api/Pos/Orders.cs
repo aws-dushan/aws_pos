@@ -69,6 +69,9 @@ public static class Orders
         public string? PlatformRef { get; set; }
         public decimal? PlatformCommission { get; set; }
         public string? PlatformName { get; set; }
+        /// <summary>A collected future order: its advances taken on an earlier day than the bill's, and the first such day (lists only).</summary>
+        public decimal AdvanceEarlier { get; set; }
+        public DateOnly? AdvanceOn { get; set; }
         public DateTime? ClosedAt { get; set; }
         public string? VoidReason { get; set; }
         public int Version { get; set; }
@@ -697,7 +700,10 @@ public static class Orders
                (select string_agg(t.name, ' + ' order by ot.is_primary desc, t.name) from order_table ot join dining_table t on t.id = ot.table_id where ot.order_id = o.id) as table_names,
                case when o.lock_at > now() - interval '90 seconds' then o.lock_label end as locked_by,
                (select coalesce(sum(qty), 0) from order_line l where l.order_id = o.id and not l.is_void)::int as items,
-               (select dp.name from delivery_platform dp where dp.id = o.platform_id) as platform_name
+               (select dp.name from delivery_platform dp where dp.id = o.platform_id) as platform_name,
+               -- A future order's advances taken on an earlier day than the bill's: paid then, not on the bill's day.
+               (select coalesce(sum(p.amount), 0) from payment p where p.order_id = o.id and p.kind = 'payment' and p.is_advance and p.business_date < o.business_date) as advance_earlier,
+               (select min(p.business_date) from payment p where p.order_id = o.id and p.kind = 'payment' and p.is_advance and p.business_date < o.business_date) as advance_on
         from pos_order o
         left join register r on r.id = o.register_id
         left join app_user u on u.id = o.opened_by

@@ -209,6 +209,10 @@ delete an entry. Only administrators and users with the `audit.view` permission 
 - **Day end:** each shift closes with a blind cash count, the variance against expected cash, and manager approval above the
   branch's tolerance; the day closes with a Z report and an email to managers listing variances, voids, refunds, drawer
   openings and discounts over limits.
+- **Future orders' advances on the X/Z:** an advance is a payment on one day for a bill in another day's sales. Each X/Z lists
+  the advances taken there for a later bill, those taken earlier for a bill sold there, and those given back for a cancelled
+  order, so payments − taken + used + given back = the sales (`Pos/Advances.cs`, worked out fresh for stored Z reports too). A
+  shift's sales are the bills it took a non-advance payment for.
 
 ![Roles: permission keys and limits as administrators see them](manual/images/roles.jpg)
 
