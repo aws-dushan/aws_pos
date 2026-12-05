@@ -227,7 +227,8 @@ public static class AuthEndpoints
 
     private static Task SignInAsync(HttpContext http, Guid id, string name, bool isAdmin, Guid? tillCompany, Guid? tillBranch, Guid? tillRegister, bool mustChangePassword = false)
     {
-        var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, id.ToString()), new(ClaimTypes.Name, name) };
+        // When it was signed in: closing the branch's day signs it out (DayCloseSignOut).
+        var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, id.ToString()), new(ClaimTypes.Name, name), DayCloseSignOut.Stamp(DateTimeOffset.UtcNow) };
         if (isAdmin) claims.Add(new Claim(RequestContext.AdminClaim, "true"));
         if (mustChangePassword) claims.Add(new Claim(RequestContext.MustChangePasswordClaim, "true"));
         if (tillCompany is { } tc) claims.Add(new Claim(RequestContext.TillCompanyClaim, tc.ToString()));

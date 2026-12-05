@@ -512,4 +512,4 @@
 
 | Method | Path | Checks | Source |
 | --- | --- | --- | --- |
-| GET | `/health` |  | src/OnePos.Api/Program.cs:147 |
+| GET | `/health` |  | src/OnePos.Api/Program.cs:148 |

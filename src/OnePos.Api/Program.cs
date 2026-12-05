@@ -62,9 +62,10 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         o.Cookie.HttpOnly = true;
         o.Cookie.SameSite = SameSiteMode.Lax;
         o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
-        // A till stays signed in for the shift; the PIN pad's lock and day control end sessions in phase 2.
+        // A till stays signed in for the shift; closing the branch's business day signs everyone out there (DayCloseSignOut).
         o.ExpireTimeSpan = TimeSpan.FromHours(16);
         o.SlidingExpiration = true;
+        o.Events.OnValidatePrincipal = DayCloseSignOut.ValidateAsync;
         // An API answers 401/403; the web app decides where to send the user.
         o.Events.OnRedirectToLogin = ctx => { ctx.Response.StatusCode = 401; return Task.CompletedTask; };
         o.Events.OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode = 403; return Task.CompletedTask; };

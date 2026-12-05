@@ -158,7 +158,8 @@ Events carry ids, never data. A lost connection shows a "reconnecting" banner an
   company + PIN), never as the PIN, and unique per company, so a PIN identifies exactly one person. Five wrong PINs pause PIN
   sign-in for 5 minutes.
 - **Sessions:** a sign-in cookie per environment, `HttpOnly` (scripts can't read it) and `SameSite=Lax`, valid 16 hours and
-  renewed while in use.
+  renewed while in use. Each sign-in carries its time; a sign-in from before its branch's last business-day close is refused
+  (`Platform/DayCloseSignOut.cs`, the till's branch or the back office's `X-Branch-Id`), so closing a day signs everyone out there.
 - **Data separation:** PostgreSQL row-level security on every company-owned table (65 of 76). The API connects as
   `onepos_app` (`NOSUPERUSER NOBYPASSRLS`) and sets `app.company_id` for each transaction, so even a query missing its
   `WHERE` can't return another company's rows. Migrations run as the separate owner role.

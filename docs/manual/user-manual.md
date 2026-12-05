@@ -382,6 +382,8 @@ Managers run the branch's day, keep the menu and stock right, answer approvals a
 2. During the day, watch **Shifts today** and approve any shift under **Variances waiting for approval** with a note.
 3. At the end, make sure every shift is closed (ONE POS names any still open), then tap **Close the day**. The Z report is kept and the day locks.
 
+Closing the day (by hand or automatically at its closing time) signs everyone out at that branch: each till goes back to the PIN pad, and back-office browsers working in that branch go back to the sign-in page. The next day starts with each cashier typing their own PIN, so no shift is opened under the name of whoever was signed in the night before.
+
 ```mermaid
 flowchart LR
   O[Open the day] --> SH[Cashiers open<br/>and close shifts]
