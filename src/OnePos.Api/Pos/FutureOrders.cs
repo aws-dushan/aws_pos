@@ -151,6 +151,10 @@ public static class FutureOrders
                 throw new DomainException("This order has no items. Add them on the register first.");
             if (o.Paid > o.Total)
                 throw new DomainException($"The advance ({o.Paid:N2}) is more than the order now ({o.Total:N2}). Add the items back, or cancel the order to refund it.");
+            // Taken without a stock check (made or delivered for its day): on collection its items must be in stock here, where the
+            // branch blocks selling short, as the bill then takes them from FACTS stock.
+            foreach (var itemId in await c.QueryAsync<Guid>("select distinct item_id from order_line where order_id = @id and not is_void and item_id is not null", new { id }, tx))
+                await Orders.EnforceStockAsync(c, tx, o, itemId, collecting: true);
             var day = (await Days.CurrentAsync(c, tx, o.BranchId, scope.UserId)).Date;
             // It becomes today's bill, so it takes today's next order number: the one from the day it was taken would clash with
             // today's orders (two orders with the same number on one day can't be saved).

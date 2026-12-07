@@ -210,7 +210,7 @@
 | GET | `/api/future-orders` | pos.sell | src/OnePos.Api/Pos/FutureOrders.cs:61 |
 | POST | `/api/future-orders` | pos.sell | src/OnePos.Api/Pos/FutureOrders.cs:98 |
 | PUT | `/api/future-orders/{id:guid}` |  | src/OnePos.Api/Pos/FutureOrders.cs:126 |
-| POST | `/api/future-orders/{id:guid}/cancel` | day.manage | src/OnePos.Api/Pos/FutureOrders.cs:182 |
+| POST | `/api/future-orders/{id:guid}/cancel` | day.manage | src/OnePos.Api/Pos/FutureOrders.cs:186 |
 | POST | `/api/future-orders/{id:guid}/collect` |  | src/OnePos.Api/Pos/FutureOrders.cs:147 |
 | POST | `/api/future-orders/{id:guid}/ready` |  | src/OnePos.Api/Pos/FutureOrders.cs:139 |
 
@@ -277,32 +277,32 @@
 
 | Method | Path | Checks | Source |
 | --- | --- | --- | --- |
-| GET | `/api/orders` | pos.sell | src/OnePos.Api/Pos/Orders.cs:281 |
-| POST | `/api/orders` | pos.sell, day.shift | src/OnePos.Api/Pos/Orders.cs:237 |
-| DELETE | `/api/orders/{id:guid}` | pos.sell | src/OnePos.Api/Pos/Orders.cs:259 |
-| GET | `/api/orders/{id:guid}` | pos.sell | src/OnePos.Api/Pos/Orders.cs:303 |
-| PUT | `/api/orders/{id:guid}` | pos.discount | src/OnePos.Api/Pos/Orders.cs:330 |
+| GET | `/api/orders` | pos.sell | src/OnePos.Api/Pos/Orders.cs:284 |
+| POST | `/api/orders` | pos.sell, day.shift | src/OnePos.Api/Pos/Orders.cs:240 |
+| DELETE | `/api/orders/{id:guid}` | pos.sell | src/OnePos.Api/Pos/Orders.cs:262 |
+| GET | `/api/orders/{id:guid}` | pos.sell | src/OnePos.Api/Pos/Orders.cs:306 |
+| PUT | `/api/orders/{id:guid}` | pos.discount | src/OnePos.Api/Pos/Orders.cs:333 |
 | POST | `/api/orders/{id:guid}/bill` |  | src/OnePos.Api/Pos/OrderTables.cs:128 |
 | POST | `/api/orders/{id:guid}/customer` |  | src/OnePos.Api/Pos/Customers.cs:199 |
 | POST | `/api/orders/{id:guid}/discount` |  | src/OnePos.Api/Pos/Discounts.cs:205 |
-| POST | `/api/orders/{id:guid}/lines` |  | src/OnePos.Api/Pos/Orders.cs:401 |
-| DELETE | `/api/orders/{id:guid}/lines/{lineId:guid}` | pos.void | src/OnePos.Api/Pos/Orders.cs:503 |
-| PUT | `/api/orders/{id:guid}/lines/{lineId:guid}` |  | src/OnePos.Api/Pos/Orders.cs:481 |
+| POST | `/api/orders/{id:guid}/lines` |  | src/OnePos.Api/Pos/Orders.cs:404 |
+| DELETE | `/api/orders/{id:guid}/lines/{lineId:guid}` | pos.void | src/OnePos.Api/Pos/Orders.cs:507 |
+| PUT | `/api/orders/{id:guid}/lines/{lineId:guid}` |  | src/OnePos.Api/Pos/Orders.cs:485 |
 | POST | `/api/orders/{id:guid}/lines/{lineId:guid}/discount` |  | src/OnePos.Api/Pos/Discounts.cs:234 |
 | DELETE | `/api/orders/{id:guid}/lock` |  | src/OnePos.Api/Pos/OrderTables.cs:87 |
 | POST | `/api/orders/{id:guid}/lock` | pos.sell | src/OnePos.Api/Pos/OrderTables.cs:71 |
 | POST | `/api/orders/{id:guid}/merge` |  | src/OnePos.Api/Pos/OrderTables.cs:106 |
-| POST | `/api/orders/{id:guid}/pay` |  | src/OnePos.Api/Pos/Orders.cs:525 |
+| POST | `/api/orders/{id:guid}/pay` |  | src/OnePos.Api/Pos/Orders.cs:529 |
 | PUT | `/api/orders/{id:guid}/pickup` | pos.sell, kitchen.view | src/OnePos.Api/Pos/Pickup.cs:85 |
 | POST | `/api/orders/{id:guid}/platform-offer` |  | src/OnePos.Api/Pos/Discounts.cs:264 |
-| GET | `/api/orders/{id:guid}/receipt` | reports.view, facts.post, day.manage, pos.sell | src/OnePos.Api/Pos/Orders.cs:316 |
+| GET | `/api/orders/{id:guid}/receipt` | reports.view, facts.post, day.manage, pos.sell | src/OnePos.Api/Pos/Orders.cs:319 |
 | POST | `/api/orders/{id:guid}/refund` | day.manage, pos.refund | src/OnePos.Api/Pos/Returns.cs:185 |
 | POST | `/api/orders/{id:guid}/return` |  | src/OnePos.Api/Pos/Returns.cs:95 |
 | POST | `/api/orders/{id:guid}/return-bill` | day.manage | src/OnePos.Api/Pos/Returns.cs:141 |
-| POST | `/api/orders/{id:guid}/send` |  | src/OnePos.Api/Pos/Orders.cs:519 |
+| POST | `/api/orders/{id:guid}/send` |  | src/OnePos.Api/Pos/Orders.cs:523 |
 | POST | `/api/orders/{id:guid}/split` | pos.sell | src/OnePos.Api/Pos/OrderTables.cs:134 |
 | PUT | `/api/orders/{id:guid}/tables` |  | src/OnePos.Api/Pos/OrderTables.cs:96 |
-| POST | `/api/orders/{id:guid}/void` | pos.void | src/OnePos.Api/Pos/Orders.cs:611 |
+| POST | `/api/orders/{id:guid}/void` | pos.void | src/OnePos.Api/Pos/Orders.cs:615 |
 | GET | `/api/orders/paper` | day.manage | src/OnePos.Api/Pos/Paper.cs:100 |
 | POST | `/api/orders/paper` | day.manage | src/OnePos.Api/Pos/Paper.cs:23 |
 

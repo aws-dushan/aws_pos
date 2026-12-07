@@ -150,9 +150,12 @@ public static class Orders
     /// <summary>
     /// The branch's rule "when stock runs short" on block: this order can't hold more of an item than its FACTS stock has left (the
     /// last read, every 5 minutes, less what the branch sold since). Items without FACTS stock (not linked) aren't limited.
+    /// A future order waiting for its day isn't limited while it's taken (it's made or delivered for that day): its stock is
+    /// checked when it's collected (`collecting`), as its bill then takes the stock in FACTS.
     /// </summary>
-    private static async Task EnforceStockAsync(NpgsqlConnection c, NpgsqlTransaction tx, OrderRow o, Guid itemId)
+    internal static async Task EnforceStockAsync(NpgsqlConnection c, NpgsqlTransaction tx, OrderRow o, Guid itemId, bool collecting = false)
     {
+        if (o.FutureStatus == "waiting" && !collecting) return;
         var s = await c.QuerySingleOrDefaultAsync<(string Rule, string Name, decimal? Left, DateTime? At, decimal InOrder)>("""
             select b.short_stock, i.name,
                    bi.erp_stock - coalesce((select sum(l.qty) from order_line l join pos_order po on po.id = l.order_id
@@ -170,9 +173,9 @@ public static class Orders
         // Made to order (its FACTS item has a BOM valid today): sold without stock of its own; its raw materials come off at day close.
         if (await Boms.MadeToOrderAsync(c, tx, itemId, o.BusinessDate)) return;
         if (s.InOrder > left)
-            throw new DomainException(left <= 0
+            throw new DomainException((left <= 0
                 ? $"{s.Name} has no stock left at this branch."
-                : $"Only {left:0.###} × {s.Name} left in stock at this branch.");
+                : $"Only {left:0.###} × {s.Name} left in stock at this branch.") + (collecting ? " Receive it before collecting the order." : ""));
     }
 
     /// <summary>Opens an order (numbered per business day), seats its table for dine-in, and takes it on this device. Also used to seat a reservation.</summary>
@@ -411,7 +414,8 @@ public static class Orders
                 where i.id = @itemId
                 """, new { body.ItemId, b = o.BranchId }, tx);
             if (item.Id == Guid.Empty || !item.Active || !item.IsSold) throw new DomainException("This item isn't on the menu here.");
-            if (item.SoldOutDate == o.BusinessDate) throw new DomainException($"{item.Name} is sold out today.");
+            // Sold out today doesn't stop a future order, which is made for its own day.
+            if (item.SoldOutDate == o.BusinessDate && o.FutureStatus != "waiting") throw new DomainException($"{item.Name} is sold out today.");
             CheckQty(qty, item.Decimals, item.Name);
             // A FACTS-linked delivery platform's bill: the item sells at the platform's FACTS price, or not at all there.
             // The outlet price isn't needed then (a branch that sells only through platforms may have none).

@@ -241,7 +241,7 @@ An order for a later day (a cake for Saturday): the customer pays an advance now
 
    ![A new future order](images/future-new.jpg)
 
-2. The register opens with the order: the band at the top shows its FO number and when it is collected. Add the items, then tap **Take advance**.
+2. The register opens with the order: the band at the top shows its FO number and when it is collected. Add the items, then tap **Take advance**. Today's stock doesn't limit a future order: items with no stock left, or sold out today, can still be added, as they are made or delivered for its day.
 
    ![The register with a future order: payments here are advances](images/future-register.jpg)
 
@@ -254,7 +254,7 @@ An order for a later day (a cake for Saturday): the customer pays an advance now
    ![The advance receipt](images/future-receipt.jpg)
 
 4. The order waits on **Future orders** under **Today**, **Tomorrow**, **Overdue** or **All open**. It is not among the register's open orders. Use **Items & advance** to change the items or take more, **Send** to send it to the kitchen, **Ready** when it is made, ✎ for another date or note, and the receipt button to print the advance receipt again.
-5. When the customer comes, tap **Collect**. With a balance, the register opens to take it as on any bill. Paid in full, tap **Hand over**: the tax invoice prints at once.
+5. When the customer comes, tap **Collect**. With a balance, the register opens to take it as on any bill. Paid in full, tap **Hand over**: the tax invoice prints at once. Where the branch blocks selling short of stock, every item must be in stock by then (the bill takes it from FACTS stock): an item not yet received stops the collection with *… has no stock left at this branch. Receive it before collecting the order.*
 
    ![Collecting an order paid in full](images/future-collect.jpg)
 

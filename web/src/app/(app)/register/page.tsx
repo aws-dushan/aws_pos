@@ -277,11 +277,12 @@ function OrderScreen({ orderId }: { orderId: string }) {
 
   function tapItem(i: MenuItem) {
     if (closed) return;
-    if (i.soldOut) return toast.error(`${i.name} is sold out today.`);
-    if (i.short && menu.data?.shortStock === "block") return toast.error(`Not enough ingredients for ${i.name}. Receive them on the Ingredients screen.`);
-    if (i.short) toast.warning(`${i.name}: the ingredients on hand don't cover it.`);
+    // A future order waiting for its day is made or delivered for that day: today's stock doesn't limit it (it's checked on Collect).
+    if (i.soldOut && !future) return toast.error(`${i.name} is sold out today.`);
+    if (i.short && !future && menu.data?.shortStock === "block") return toast.error(`Not enough ingredients for ${i.name}. Receive them on the Ingredients screen.`);
+    if (i.short && !future) toast.warning(`${i.name}: the ingredients on hand don't cover it.`);
     // Its FACTS stock: no more than is left (block), or a warning (warn).
-    const rule = menu.data?.shortStock ?? "allow";
+    const rule = future ? "allow" : menu.data?.shortStock ?? "allow";
     if (i.stockLeft !== null && rule !== "allow" && qtyOf(i.id) + 1 > i.stockLeft) {
       const left = Math.max(0, i.stockLeft);
       const msg = left <= 0 ? `${i.name} has no stock left.` : `Only ${fmtQty(left)} × ${i.name} left in stock.`;
@@ -349,7 +350,7 @@ function OrderScreen({ orderId }: { orderId: string }) {
           ) : items.length ? (
             <motion.div key={curCat + q} className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5"
               initial="hidden" animate="show" variants={{ hidden: {}, show: { transition: { staggerChildren: 0.02 } } }}>
-              {items.map((i) => <ItemTile key={i.id} item={i} shortRule={menu.data?.shortStock ?? "allow"} image={imageUrl(company?.id, i)} qty={qtyOf(i.id)} currency={cur} tone={tone(i)} hasOptions={groupsOf(i).length > 0} price={i.isCombo ? leastPrice(i, groupsOf(i)) : priceOf(i)} disabled={closed} onTap={() => tapItem(i)} />)}
+              {items.map((i) => <ItemTile key={i.id} item={i} shortRule={future ? "allow" : menu.data?.shortStock ?? "allow"} image={imageUrl(company?.id, i)} qty={qtyOf(i.id)} currency={cur} tone={tone(i)} hasOptions={groupsOf(i).length > 0} price={i.isCombo ? leastPrice(i, groupsOf(i)) : priceOf(i)} disabled={closed} onTap={() => tapItem(i)} />)}
             </motion.div>
           ) : (
             <EmptyState compact icon={UtensilsCrossedIcon} title={menu.data?.items.length ? "Nothing matches" : "The menu is empty"} module="inv">
