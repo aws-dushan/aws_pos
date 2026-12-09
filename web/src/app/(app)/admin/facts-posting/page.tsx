@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CloudUploadIcon, EyeIcon, RotateCcwIcon, SendIcon, SkipForwardIcon } from "lucide-react";
+import { CloudUploadIcon, EyeIcon, Loader2Icon, RefreshCwIcon, RotateCcwIcon, SendIcon, SkipForwardIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, useApi } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -23,6 +23,80 @@ const STATUS: Record<string, { label: string; tone: string }> = {
   waiting: { label: "Waiting for FACTS", tone: TONE.warn }, skipped: { label: "Left out", tone: TONE.muted },
 };
 const iso = (d: Date) => d.toISOString().slice(0, 10);
+
+type ModeKind = "cash" | "card" | "platform" | "off";
+type PayMode = { code: string; name: string; kind: ModeKind; label: string; kindManual: boolean; platforms: string | null; byName: ModeKind };
+const KIND_LABEL: Record<ModeKind, string> = { cash: "Cash", card: "Card type", platform: "Platform", off: "Off" };
+
+/**
+ * The header branch's FACTS payment methods and what each one is: cash, a card type the cashier picks, a platform's (chosen on
+ * Delivery platforms), or off at this branch. FACTS has no type for them, so ONE POS takes it from the name until set here;
+ * a type set here stays through every later read.
+ */
+function PaymentModes({ branchName, onRead }: { branchName: string; onRead: () => void }) {
+  const { can } = useSession();
+  const manage = can("branch.manage");
+  const list = useApi<PayMode[]>(manage ? "/erp/payment-modes/setup" : null);
+  const [busy, setBusy] = useState<string | null>(null);
+  async function setKind(m: PayMode, kind: ModeKind | null) {
+    setBusy(m.code);
+    try {
+      await api(`/erp/payment-modes/${encodeURIComponent(m.code)}`, "PUT", { kind });
+      toast.success(kind === null ? `${m.name}: type by its name again (${KIND_LABEL[m.byName]}).` : `${m.name}: ${KIND_LABEL[kind]}.`);
+      list.reload();
+    } catch (e) { toast.error((e as Error).message); } finally { setBusy(null); }
+  }
+  async function read() {
+    setBusy("read");
+    try {
+      const r = await api<{ methods: number }>("/erp/sync/payment-modes", "POST");
+      toast.success(`Read ${r.methods} FACTS payment methods.`);
+      list.reload(); onRead();
+    } catch (e) { toast.error((e as Error).message); } finally { setBusy(null); }
+  }
+  if (!manage) return null;
+  return (
+    <FieldGroup title={`Payment methods · ${branchName}`} className="p-0"
+      description="What each FACTS payment method is at this branch: Cash, a Card type the cashier picks when paying by card, a Platform's (chosen for it on Delivery platforms), or Off (not offered here). ONE POS takes it from the name until you set it; what you set stays.">
+      <div className="flex justify-end border-b px-5 py-3">
+        <Button variant="outline" className="h-10" disabled={!!busy} onClick={() => void read()}>
+          {busy === "read" ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />} Read FACTS payment methods
+        </Button>
+      </div>
+      <ErrorNote message={list.error} />
+      {list.loading && !list.data ? <div className="p-5"><LoadingRows rows={3} /></div> : !list.data?.length ? (
+        <p className="px-5 py-4 text-sm text-muted-foreground">No FACTS payment methods read for this branch (its FACTS location may not be set).</p>
+      ) : (
+        <Table bare>
+          <TableHeader><TableRow>
+            <TableHead className="pl-5">FACTS payment method</TableHead>
+            <TableHead>Type</TableHead>
+            <TableHead className="pr-5">Set</TableHead>
+          </TableRow></TableHeader>
+          <TableBody>
+            {list.data.map((m) => (
+              <TableRow key={m.code} className={cn(m.kind === "off" && "opacity-60")}>
+                <TableCell className="pl-5">
+                  <span className="font-medium">{m.name}</span>
+                  {m.platforms && <span className="block text-xs text-muted-foreground">Used by {m.platforms}</span>}
+                </TableCell>
+                <TableCell>
+                  <Segmented id={`mode-${m.code}`} value={m.kind} onChange={(k) => void setKind(m, k)} className="w-full max-w-md"
+                    options={(["cash", "card", "platform", "off"] as ModeKind[]).map((k) => ({ value: k, label: KIND_LABEL[k] }))} />
+                </TableCell>
+                <TableCell className="pr-5 text-xs text-muted-foreground">
+                  {busy === m.code ? <Loader2Icon className="size-4 animate-spin" /> : m.kindManual ? (
+                    <span>By hand · <button type="button" className="underline" onClick={() => void setKind(m, null)}>by name ({KIND_LABEL[m.byName]})</button></span>
+                  ) : "By its name"}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </FieldGroup>
+  );
+}
 const money = (n: number) => fmtIn(n, 2);
 
 /**
@@ -166,6 +240,8 @@ export default function FactsPostingPage() {
             {d.modesReadAt ? ` Last read ${new Date(d.modesReadAt).toLocaleString("en-GB")}${d.modesReadOk === false ? `: failed (${d.modesReadError ?? "error"}).` : "."}` : " Not read yet."}
           </p>
         </FieldGroup>
+
+        <PaymentModes branchName={branch?.name ?? ""} onRead={() => s.reload()} />
 
         <FieldGroup title={`Dry run · ${branch?.name ?? ""}`} className="space-y-3 p-5" description="A day's paid bills as they would go to FACTS. Nothing is sent. Compare with what the old POS posted for the same day.">
           <div className="flex flex-wrap items-end gap-3">
