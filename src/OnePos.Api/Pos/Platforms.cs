@@ -151,7 +151,7 @@ public static class Platforms
             var scope = await http.ScopeAsync(db);
             scope.Require("branch.manage");
             return await db.Company(scope.CompanyId, async (c, tx) => (await c.QueryAsync<(Guid BranchId, string Code, string Name, string Kind, string Label)>(
-                "select branch_id, code, name, kind, label from erp_payment_mode where kind = any(array['card','platform']) order by branch_id, kind <> 'platform', label", transaction: tx))
+                "select branch_id, code, name, kind, label from erp_payment_mode where kind <> 'cash' and not is_off order by branch_id, kind <> 'platform', label", transaction: tx))
                 .Select(m => new { m.BranchId, m.Code, m.Name, m.Kind, m.Label }).ToList());
         });
 

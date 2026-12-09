@@ -581,7 +581,7 @@ public static class Orders
                 string? cardType = null;
                 if (method == "card")
                 {
-                    var cards = (await c.QueryAsync<string>("select name from erp_payment_mode where branch_id = @b and kind = 'card'", new { b = o.BranchId }, tx)).ToList();
+                    var cards = (await c.QueryAsync<string>("select name from erp_payment_mode where branch_id = @b and kind = 'card' and not is_off", new { b = o.BranchId }, tx)).ToList();
                     if (cards.Count > 0)
                     {
                         cardType = cards.FirstOrDefault(x => string.Equals(x, p.CardType?.Trim(), StringComparison.OrdinalIgnoreCase))

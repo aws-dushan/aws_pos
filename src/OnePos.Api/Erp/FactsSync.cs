@@ -18,8 +18,9 @@ namespace OnePos.Api.Erp;
 public sealed class FactsSync(ErpConnections erp, Db db, Live live)
 {
     public sealed record EnableBody(int? Days);
-    /// <summary>A payment method's type: cash, card or platform; null = by its name again.</summary>
-    public sealed record ModeKindBody(string? Kind);
+    /// <summary>A payment method's type for the company, by its name without the location code: cash, card or platform.</summary>
+    public sealed record ModeTypeBody(string? Label, string? Kind);
+    public sealed record ModeOffBody(bool Off);
     public sealed record SettingsBody(string? Division, string? ItemType, string? ItemMaster = null);
 
     private sealed record FactsItem(string Code, string Name, string? NameAr, string? Unit, string? Group, string? GroupName, bool Blocked, int Decimals, string? DocType, string? StockType, string? Division);
@@ -225,7 +226,7 @@ public sealed class FactsSync(ErpConnections erp, Db db, Live live)
     /// </summary>
     /// <summary>
     /// A FACTS payment method's type by its name, FACTS having none: cash; the known platforms; card types by their card words;
-    /// anything else is taken as a platform. An admin's own choice (FACTS posting → Payment methods) is kept over it.
+    /// anything else is taken as a platform. The company's own choice (FACTS posting → Payment methods) is kept over it (KindOf).
     /// </summary>
     public static string KindByName(string label)
     {
@@ -235,10 +236,28 @@ public sealed class FactsSync(ErpConnections erp, Db db, Live live)
         return lower == "cash" ? "cash" : platforms.Any(lower.Contains) ? "platform" : cards.Any(lower.Contains) ? "card" : "platform";
     }
 
+    /// <summary>A payment method's type: the company's choice for that name (Administration → Payments), else by its name.</summary>
+    public static string KindOf(string label, IReadOnlyDictionary<string, string> types) =>
+        types.GetValueOrDefault(label.Trim().ToLowerInvariant()) ?? KindByName(label);
+
+    /// <summary>Every branch that has FACTS payment methods keeps a cash one on: its cash bills post with it.</summary>
+    private static async Task RequireCashAsync(NpgsqlConnection c, NpgsqlTransaction tx)
+    {
+        var without = await c.ExecuteScalarAsync<string?>("""
+            select string_agg(b.code, ', ' order by b.code) from branch b
+            where exists (select 1 from erp_payment_mode m where m.branch_id = b.id)
+              and not exists (select 1 from erp_payment_mode m where m.branch_id = b.id and m.kind = 'cash' and not m.is_off)
+            """, transaction: tx);
+        if (without is not null) throw new DomainException($"{without} would have no cash payment method left: its cash bills post with it.");
+    }
+
     public Task<object> SyncPaymentModesAsync(Guid companyId, Guid? userId) => RunAsync(companyId, null, "payment_modes", userId, async () =>
     {
         var branches = await db.Company(companyId, (c, tx) => c.QueryAsync<(Guid Id, string Loc)>("select id, erp_location_code from branch where erp_location_code is not null", transaction: tx));
         var found = 0;
+        // The types set for the company (FACTS posting → Payment methods), by the name without the location code.
+        var types = (await db.Company(companyId, (c, tx) => c.QueryAsync<(string Key, string Kind)>("select label_key, kind from payment_mode_type", transaction: tx)))
+            .ToDictionary(x => x.Key, x => x.Kind);
         await using var f = await OpenAsync(companyId);
         foreach (var b in branches)
         {
@@ -247,7 +266,7 @@ public sealed class FactsSync(ErpConnections erp, Db db, Live live)
             var rows = modes.Select(m =>
             {
                 var label = m.Name[(b.Loc.Length + 1)..].Trim();
-                return (m.Code, m.Name, kind: KindByName(label), label);
+                return (m.Code, m.Name, kind: KindOf(label, types), label);
             }).ToList();
             found += rows.Count;
             await db.Company(companyId, async (c, tx) =>
@@ -256,8 +275,7 @@ public sealed class FactsSync(ErpConnections erp, Db db, Live live)
                 foreach (var x in rows)
                     await c.ExecuteAsync("""
                         insert into erp_payment_mode (company_id, branch_id, code, name, kind, label) values (@companyId, @b, @Code, @Name, @kind, @label)
-                        on conflict (branch_id, code) do update set name = excluded.name, label = excluded.label, synced_at = now(),
-                          kind = case when erp_payment_mode.kind_manual then erp_payment_mode.kind else excluded.kind end
+                        on conflict (branch_id, code) do update set name = excluded.name, label = excluded.label, kind = excluded.kind, synced_at = now()
                         """, new { companyId, b = b.Id, x.Code, x.Name, x.kind, x.label }, tx);
                 return 0;
             });
@@ -610,46 +628,76 @@ public sealed class FactsSync(ErpConnections erp, Db db, Live live)
             var scope = await http.ScopeAsync(db);
             scope.Require("pos.sell");
             return await db.Company(scope.CompanyId, (c, tx) => c.QueryAsync<(string Code, string Name, string Kind, string Label)>(
-                "select code, name, kind, label from erp_payment_mode where branch_id = @b order by kind, label", new { b = scope.Branch }, tx))
+                "select code, name, kind, label from erp_payment_mode where branch_id = @b and not is_off order by kind, label", new { b = scope.Branch }, tx))
                 .ContinueWith(t => t.Result.Select(m => new { m.Code, m.Name, m.Kind, m.Label }));
         });
 
-        // FACTS posting → Payment methods: the header branch's FACTS payment methods, their type, set by hand or by name, and the
-        // platforms that post with each.
+        // Administration → Payments: every FACTS payment method of every branch, with its type (set for the company by its name
+        // without the location code, else by its name), whether it's on at that branch, and the platforms that post with it.
         api.MapGet("/erp/payment-modes/setup", async (HttpContext http, Db db) =>
         {
             var scope = await http.ScopeAsync(db);
             scope.Require("branch.manage");
-            return await db.Company(scope.CompanyId, async (c, tx) => (await c.QueryAsync<(string Code, string Name, string Kind, string Label, bool KindManual, string? Platforms)>("""
-                select m.code, m.name, m.kind, m.label, m.kind_manual,
-                       (select string_agg(p.name, ', ' order by p.name) from platform_payment_mode pm join delivery_platform p on p.id = pm.platform_id
-                        where pm.branch_id = m.branch_id and pm.mode_code = m.code)
-                from erp_payment_mode m where m.branch_id = @b order by m.name
-                """, new { b = scope.Branch }, tx)).Select(m => new { m.Code, m.Name, m.Kind, m.Label, m.KindManual, m.Platforms, byName = KindByName(m.Label) }));
+            return await db.Company(scope.CompanyId, async (c, tx) =>
+            {
+                var set = (await c.QueryAsync<string>("select label_key from payment_mode_type", transaction: tx)).ToHashSet();
+                var rows = await c.QueryAsync<(Guid BranchId, string Branch, string Code, string Name, string Kind, string Label, bool IsOff, bool Recent, string? Platforms)>("""
+                    select m.branch_id, b.code, m.code, m.name, m.kind, m.label, m.is_off, m.first_read_at > now() - interval '7 days',
+                           (select string_agg(p.name, ', ' order by p.name) from platform_payment_mode pm join delivery_platform p on p.id = pm.platform_id
+                            where pm.branch_id = m.branch_id and pm.mode_code = m.code)
+                    from erp_payment_mode m join branch b on b.id = m.branch_id
+                    order by b.code, case m.kind when 'cash' then 0 when 'card' then 1 else 2 end, m.name
+                    """, transaction: tx);
+                return rows.Select(r =>
+                {
+                    var key = r.Label.Trim().ToLowerInvariant();
+                    return new { r.BranchId, r.Branch, r.Code, r.Name, r.Label, r.Kind, r.IsOff, r.Platforms, set = set.Contains(key), isNew = r.Recent && !set.Contains(key) };
+                });
+            });
         });
 
-        // A payment method's type set by hand (cash, card type, platform, or off at this branch), or back to "by its name" (null).
-        // It stays through later reads.
-        api.MapPut("/erp/payment-modes/{code}", async (string code, ModeKindBody body, HttpContext http, Db db, Live live) =>
+        // A payment method's type for the whole company, by its name without the location code ("Visa Card" at every branch):
+        // cash, card type or platform. It stays through every later read. A branch keeps one cash method on: its cash bills post with it.
+        api.MapPut("/erp/payment-modes/type", async (ModeTypeBody body, HttpContext http, Db db, Live live) =>
         {
             var scope = await http.ScopeAsync(db);
             scope.Require("branch.manage");
-            var branchId = scope.Branch;
-            if (body.Kind is not (null or "cash" or "card" or "platform" or "off")) throw new DomainException("A payment method is cash, a card type, a platform's, or off.");
+            var label = (body.Label ?? "").Trim();
+            if (label.Length == 0) throw new DomainException("Which payment method?");
+            if (body.Kind is not ("cash" or "card" or "platform")) throw new DomainException("A payment method is cash, a card type or a platform's.");
+            var key = label.ToLowerInvariant();
             await db.Company(scope.CompanyId, async (c, tx) =>
             {
-                var m = await c.QuerySingleOrDefaultAsync<(string Name, string Kind, string Label)?>(
-                    "select name, kind, label from erp_payment_mode where branch_id = @branchId and code = @code for update", new { branchId, code }, tx)
+                var was = await c.ExecuteScalarAsync<string?>("select kind from erp_payment_mode where lower(trim(label)) = @key limit 1", new { key }, tx);
+                await c.ExecuteAsync("""
+                    insert into payment_mode_type (company_id, label_key, kind, set_by) values (@co, @key, @kind, @u)
+                    on conflict (company_id, label_key) do update set kind = excluded.kind, set_by = excluded.set_by, set_at = now()
+                    """, new { co = scope.CompanyId, key, kind = body.Kind, u = scope.UserId }, tx);
+                await c.ExecuteAsync("update erp_payment_mode set kind = @kind where lower(trim(label)) = @key", new { kind = body.Kind, key }, tx);
+                await RequireCashAsync(c, tx);
+                await Audit.RecordAsync(c, tx, scope.CompanyId, null, scope.UserId, "erp", key, "payment_mode",
+                    $"FACTS payment method {label}: type for all branches", [new("Type", was, body.Kind)]);
+                return 0;
+            });
+            await live.ToCompany(scope.CompanyId, "menu.changed");
+            return Results.Ok(new { ok = true });
+        });
+
+        // A branch's FACTS payment method switched off (or on again) there: not offered at its till nor for its platforms. Bills
+        // already paid with it still post with it.
+        api.MapPut("/erp/payment-modes/{branchId:guid}/{code}/off", async (Guid branchId, string code, ModeOffBody body, HttpContext http, Db db, Live live) =>
+        {
+            var scope = await http.ScopeAsync(db);
+            scope.Require("branch.manage");
+            await db.Company(scope.CompanyId, async (c, tx) =>
+            {
+                var m = await c.QuerySingleOrDefaultAsync<(string Name, bool IsOff)?>(
+                    "select name, is_off from erp_payment_mode where branch_id = @branchId and code = @code for update", new { branchId, code }, tx)
                     ?? throw new NotFoundException("That FACTS payment method isn't read for this branch.");
-                var kind = body.Kind ?? KindByName(m.Label);
-                // The branch's cash bills post with its cash method: the last one can't be switched off or made something else.
-                if (m.Kind == "cash" && kind != "cash" && await c.ExecuteScalarAsync<int>(
-                        "select count(*)::int from erp_payment_mode where branch_id = @branchId and kind = 'cash'", new { branchId }, tx) <= 1)
-                    throw new DomainException($"{m.Name} is this branch's cash: its cash bills post with it, so it stays cash.");
-                await c.ExecuteAsync("update erp_payment_mode set kind = @kind, kind_manual = @manual where branch_id = @branchId and code = @code",
-                    new { kind, manual = body.Kind is not null, branchId, code }, tx);
+                await c.ExecuteAsync("update erp_payment_mode set is_off = @off where branch_id = @branchId and code = @code", new { off = body.Off, branchId, code }, tx);
+                await RequireCashAsync(c, tx);
                 await Audit.RecordAsync(c, tx, scope.CompanyId, branchId, scope.UserId, "erp", code, "payment_mode",
-                    $"FACTS payment method {m.Name}: {(body.Kind is null ? "type by its name" : "type set")}", [new("Type", m.Kind, kind)]);
+                    $"FACTS payment method {m.Name} {(body.Off ? "switched off" : "switched on")} at this branch", [new("Off", m.IsOff, body.Off)]);
                 return 0;
             });
             await live.ToBranch(branchId, "menu.changed");

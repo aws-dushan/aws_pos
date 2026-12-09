@@ -215,7 +215,7 @@ public static partial class FactsPosting
                 problems.Add(!l.IsCombo ? $"{l.Name} isn't a FACTS item (no item code)."
                     : ps.Count == 1 && p.Name == l.Name ? $"Combo {l.Name} has no chosen item to send to FACTS."
                     : $"{p.Name} in combo {l.Name} isn't a FACTS item (no item code).");
-        var modes = (await c.QueryAsync<(string Name, string Kind, string Label)>("select name, kind, label from erp_payment_mode where branch_id = @BranchId", new { o.BranchId }, tx)).ToList();
+        var modes = (await c.QueryAsync<(string Name, string Kind, string Label)>("select name, kind, label from erp_payment_mode where branch_id = @BranchId order by is_off", new { o.BranchId }, tx)).ToList();
         // A future order's advances that went to FACTS (QRV51) are taken off there by ADVANCE, in one receipt line; any other
         // payment (the balance, or advances taken before advances were posted) goes as itself.
         var pays = (await c.QueryAsync<(string Method, decimal Amount, string? CardType, bool Posted, string? AdvanceNo)>("""
@@ -367,7 +367,7 @@ public static partial class FactsPosting
             """, new { paymentId }, tx);
         // An advance given back (a cancelled order) goes in the order's PV51 instead.
         if (a.Branch == Guid.Empty || a.Kind == "refund") return;
-        var modes = (await c.QueryAsync<(string Name, string Kind, string Label)>("select name, kind, label from erp_payment_mode where branch_id = @Branch", new { a.Branch }, tx)).ToList();
+        var modes = (await c.QueryAsync<(string Name, string Kind, string Label)>("select name, kind, label from erp_payment_mode where branch_id = @Branch order by is_off", new { a.Branch }, tx)).ToList();
         var mode = ModeOf(modes, a.Method, a.CardType, null);
         var problems = new List<string>();
         if (mode is null) problems.Add($"No FACTS payment method for {a.Method} at {a.Location}.");
@@ -423,7 +423,7 @@ public static partial class FactsPosting
         var f = lines[0];
         var problems = new List<string>();
         if (f.ReturnNo is null or { Length: > FactsNoLength }) problems.Add($"Return number {f.ReturnNo} is missing or longer than {FactsNoLength} characters.");
-        var modes = (await c.QueryAsync<(string Name, string Kind, string Label)>("select name, kind, label from erp_payment_mode where branch_id = @Branch", new { f.Branch }, tx)).ToList();
+        var modes = (await c.QueryAsync<(string Name, string Kind, string Label)>("select name, kind, label from erp_payment_mode where branch_id = @Branch order by is_off", new { f.Branch }, tx)).ToList();
         var cashMode = ModeOf(modes, "cash", null, null);
         if (cashMode is null) problems.Add($"No FACTS cash payment method at {f.Location}.");
         var narration = $"Advance return {f.FutureRef} {f.Customer} cancelled {f.Day:dd/MM/yyyy}".Trim();
@@ -456,7 +456,7 @@ public static partial class FactsPosting
               and b.erp_location_code is not null and b.facts_post_from is not null and bd.date >= b.facts_post_from
             """, new { depositId }, tx);
         if (d.Branch == Guid.Empty) return;
-        var modes = (await c.QueryAsync<(string Name, string Kind, string Label)>("select name, kind, label from erp_payment_mode where branch_id = @Branch", new { d.Branch }, tx)).ToList();
+        var modes = (await c.QueryAsync<(string Name, string Kind, string Label)>("select name, kind, label from erp_payment_mode where branch_id = @Branch order by is_off", new { d.Branch }, tx)).ToList();
         var mode = ModeOf(modes, "cash", null, null);
         var problems = new List<string>();
         if (mode is null) problems.Add($"No FACTS cash payment method at {d.Location} (its cash account is the one the deposit leaves).");
