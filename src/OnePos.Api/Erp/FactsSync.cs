@@ -218,7 +218,8 @@ public sealed class FactsSync(ErpConnections erp, Db db, Live live)
 
     /// <summary>
     /// FACTS payment methods of each branch's location (PAYMENT_METHOD where the name starts with the location code, e.g.
-    /// "ERBQS VISA CARD"): cash, the card types the cashier picks, and the delivery platforms. Read-only.
+    /// "ERBQS VISA CARD"): cash, the card types the cashier picks (names with a card word: card, visa, master…), and the
+    /// delivery platforms (every other name). Read-only.
     /// </summary>
     public Task<object> SyncPaymentModesAsync(Guid companyId, Guid? userId) => RunAsync(companyId, null, "payment_modes", userId, async () =>
     {
@@ -229,12 +230,16 @@ public sealed class FactsSync(ErpConnections erp, Db db, Live live)
         {
             var modes = (await f.QueryAsync<(string Code, string Name)>(
                 "select ltrim(rtrim(PM_DOCNO)), ltrim(rtrim(PM_DESC)) from PAYMENT_METHOD where PM_DESC like @prefix", new { prefix = b.Loc + " %" })).ToList();
+            // Sorted by name, FACTS having no type for them: cash; the known platforms; card types by their card words; anything
+            // else is taken as a platform (a new platform is far likelier than a new card type, and a wrong guess shows on Delivery
+            // platforms, where an admin is choosing, rather than among the cashier's card types).
             var platforms = new[] { "talabat", "deliveroo", "careem", "noon", "keeta", "smiles", "instashop", "zomato", "peekabox" };
+            var cards = new[] { "card", "visa", "master", "maestro", "amex", "american express", "diners", "jcb", "union pay", "unionpay", "mercury", "mada", "network", "debit", "credit" };
             var rows = modes.Select(m =>
             {
                 var label = m.Name[(b.Loc.Length + 1)..].Trim();
                 var lower = label.ToLowerInvariant();
-                var kind = lower == "cash" ? "cash" : platforms.Any(p => lower.Contains(p)) ? "platform" : "card";
+                var kind = lower == "cash" ? "cash" : platforms.Any(p => lower.Contains(p)) ? "platform" : cards.Any(x => lower.Contains(x)) ? "card" : "platform";
                 return (m.Code, m.Name, kind, label);
             }).ToList();
             found += rows.Count;
