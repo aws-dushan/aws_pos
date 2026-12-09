@@ -229,7 +229,7 @@ public sealed class FactsSync(ErpConnections erp, Db db, Live live)
         {
             var modes = (await f.QueryAsync<(string Code, string Name)>(
                 "select ltrim(rtrim(PM_DOCNO)), ltrim(rtrim(PM_DESC)) from PAYMENT_METHOD where PM_DESC like @prefix", new { prefix = b.Loc + " %" })).ToList();
-            var platforms = new[] { "talabat", "deliveroo", "careem", "noon", "keeta", "smiles", "instashop", "zomato" };
+            var platforms = new[] { "talabat", "deliveroo", "careem", "noon", "keeta", "smiles", "instashop", "zomato", "peekabox" };
             var rows = modes.Select(m =>
             {
                 var label = m.Name[(b.Loc.Length + 1)..].Trim();

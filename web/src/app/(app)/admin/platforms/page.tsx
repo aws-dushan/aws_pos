@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BikeIcon, PlusIcon } from "lucide-react";
+import { BikeIcon, Loader2Icon, PlusIcon, RefreshCwIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, useApi } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -34,6 +34,21 @@ export default function PlatformsAdminPage() {
       toast.error((e as Error).message);
     }
   }
+  // FACTS payment methods are read by themselves every hour; a new one (e.g. ERBALB PEEKABOX) can be read at once here.
+  const [reading, setReading] = useState(false);
+  async function readModes() {
+    setReading(true);
+    try {
+      const r = await api<{ branches: number; methods: number }>("/erp/sync/payment-modes", "POST");
+      toast.success(`Read ${r.methods} FACTS payment methods for ${r.branches} branches.`);
+      payModes.reload();
+      list.reload();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setReading(false);
+    }
+  }
   const missing = SUGGESTED.filter((n) => !(list.data ?? []).some((p) => p.name.toLowerCase() === n.toLowerCase()));
 
   async function quickAdd(name: string) {
@@ -50,7 +65,14 @@ export default function PlatformsAdminPage() {
     <div>
       <PageHeader title="Delivery platforms" icon={BikeIcon} module="bank" count={list.data?.length}
         description="The platforms the outlets take orders from, the branches each one is on at, and the commission it takes. Their sales and what they owe are in the Delivery platform report."
-        actions={manage && <Button size="lg" onClick={() => setEdit("new")}><PlusIcon /> Add platform</Button>} />
+        actions={manage && (
+          <>
+            <Button size="lg" variant="outline" disabled={reading} onClick={() => void readModes()}>
+              {reading ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />} Read FACTS payment methods
+            </Button>
+            <Button size="lg" onClick={() => setEdit("new")}><PlusIcon /> Add platform</Button>
+          </>
+        )} />
       <ErrorNote message={list.error} />
       {list.loading && !list.data ? <LoadingRows rows={3} /> : list.data?.length ? (
         <div className="mb-6 flex flex-wrap gap-2">
