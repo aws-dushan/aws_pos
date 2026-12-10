@@ -472,7 +472,7 @@ export default function ReportsPage() {
               {tab === "compare"
                 ? <ExportMenu name={`branch-comparison-${company?.code}-${from}-to-${to}`} tables={cmpSections?.filter((s) => s.rows.length)} heading={{ title: "Branch comparison", subtitle: `${company?.name ?? ""} · ${from} to ${to}` }} />
                 : tab === "summary"
-                ? <ExportMenu name={`summary-${label}`} tables={sections} heading={{ title: "Summary", subtitle: `${where === "all" ? company?.name ?? "" : `${company?.name ?? ""} · ${branch?.name ?? ""}`} · ${from} to ${to}` }} />
+                ? <ExportMenu name={`summary-${label}`} tables={sections} oneSheet heading={{ title: "Summary", subtitle: `${where === "all" ? company?.name ?? "" : `${company?.name ?? ""} · ${branch?.name ?? ""}`} · ${from} to ${to}` }} />
                 : <ExportMenu name={`${tab === "exceptions" ? exKind : tab === "gp" ? `gross-profit-${gpKind}` : tab === "activity" ? `${actKind}-${actView}` : tab}-${label}`} table={exportTable} />}
             </div>
             {tab === "stock" && (

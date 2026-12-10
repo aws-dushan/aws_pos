@@ -27,14 +27,49 @@ const asNumber = (v: string | number) => {
   return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : v;
 };
 
-export async function downloadXlsx(name: string, t: ExportTable | ExportTable[]) {
+/**
+ * An Excel file. Several tables: a sheet each, or with `oneSheet` (the Summary report) all on one sheet, one under the other under
+ * the heading.
+ */
+export async function downloadXlsx(name: string, t: ExportTable | ExportTable[], opts?: { oneSheet?: boolean; heading?: { title: string; subtitle?: string } }) {
   const { Workbook } = await import("exceljs");
   const wb = new Workbook();
   wb.creator = "ONE POS";
-  // Several tables (the Summary report): a sheet each.
-  for (const x of Array.isArray(t) ? t : [t]) addSheet(wb, x);
+  if (opts?.oneSheet && Array.isArray(t)) addOneSheet(wb, t, opts.heading);
+  else for (const x of Array.isArray(t) ? t : [t]) addSheet(wb, x);
   const buf = await wb.xlsx.writeBuffer();
   save(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `${fileName(name)}.xlsx`);
+}
+
+/**
+ * Several tables on one sheet: the heading and when it was printed, then each table under its title in capitals, its column
+ * headings shaded, its rows (amounts as numbers), its total row(s) bold; two blank rows between tables. No filter buttons: one
+ * filter can't cover several tables.
+ */
+function addOneSheet(wb: import("exceljs").Workbook, ts: ExportTable[], heading?: { title: string; subtitle?: string }) {
+  const ws = wb.addWorksheet((heading?.title ?? "Report").replace(/[*?:\\/[\]]/g, " ").slice(0, 31));
+  const title = ws.addRow([[heading?.title, heading?.subtitle].filter(Boolean).join(" · ")]);
+  title.font = { bold: true, size: 14 };
+  ws.addRow([`Printed ${new Date().toLocaleString("en-GB")}`]).font = { color: { argb: "FF666666" } };
+  const widths: number[] = [];
+  for (const t of ts) {
+    ws.addRow([]); ws.addRow([]);
+    ws.addRow([t.title.toUpperCase()]).font = { bold: true, size: 12 };
+    if (t.subtitle) ws.addRow([t.subtitle]).font = { color: { argb: "FF666666" } };
+    const head = ws.addRow(t.head);
+    head.font = { bold: true };
+    head.eachCell((c) => { c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEEF0F6" } }; });
+    for (const r of t.rows) {
+      const row = ws.addRow(r.map(asNumber));
+      row.eachCell((c) => { if (typeof c.value === "number" && !Number.isInteger(c.value)) c.numFmt = "#,##0.00"; });
+      if (String(r[0] ?? "").startsWith("Total")) {
+        row.font = { bold: true };
+        row.eachCell((c) => { c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F4F6" } }; });
+      }
+    }
+    [t.head, ...t.rows].forEach((r) => r.forEach((v, i) => { widths[i] = Math.max(widths[i] ?? 10, String(v ?? "").length + 2); }));
+  }
+  widths.forEach((w, i) => { ws.getColumn(i + 1).width = Math.min(48, w); });
 }
 
 function addSheet(wb: import("exceljs").Workbook, t: ExportTable) {

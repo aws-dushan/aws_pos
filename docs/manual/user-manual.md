@@ -512,7 +512,7 @@ For branches using ONE POS recipes: **Receive** deliveries (a new cost per unit 
 
 ## Reports
 
-Open **Reports**, pick **This branch** or **All my branches** and the dates (**Today**, **7 days**, **30 days**, **This month**). Every table sorts, filters and exports to Excel, CSV or PDF.
+Open **Reports**, pick **This branch** or **All my branches** and the dates (**Today**, **7 days**, **30 days**, **This month**). Every table sorts, filters and exports to Excel, CSV or PDF. The **Summary** exports on one Excel sheet: its sections one under another, each with its title, headings and bold total.
 
 ![Reports: totals, sales by hour and by order type, and the report tabs](images/reports.jpg)
 
