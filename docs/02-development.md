@@ -13,7 +13,7 @@ must run against a scratch company, or snapshot and restore what they touch, nev
 | `web/src/app/(app)/` | Signed-in screens, one folder per menu entry (`register`, `stock`, `reports`, `admin/…`) |
 | `web/src/app/{login,till,display,pickup,r}` | Back-office sign-in, till PIN pad, customer display, order-ready TV, public receipt |
 | `web/src/components/` | Shared screens and dialogs (`pos-payment.tsx`, `day-closing.tsx`, `stock-requests.tsx`…) and `ui/` (design system) |
-| `web/src/lib/` | API client (`api.ts`), Device Service client (`device.ts`), receipt drawing (`receipt-draw.ts`), exports, shortcuts |
+| `web/src/lib/` | API client (`api.ts`), Device Service client (`device.ts`), receipt drawing (`receipt-draw.ts`), exports, report PDFs (`report-pdf.ts`), shortcuts |
 | `src/OnePos.Api/` | API, see [Architecture](01-architecture.md) |
 | `src/OnePos.DeviceService/`, `src/OnePos.DeviceTray/`, `installer/` | Till software and its MSI (WiX 5) |
 | `db/migrations/` | Database migrations, applied once each in name order |
@@ -39,6 +39,9 @@ must run against a scratch company, or snapshot and restore what they touch, nev
 - **Every page follows the header branch**; add an "All my branches" switch only where comparing helps.
 - **The receipt** is drawn twice and must stay in step: `web/src/lib/receipt-draw.ts` (screen and browser print) and
   `src/OnePos.DeviceService/ReceiptRenderer.cs` (printer).
+- **Report PDFs** (Reports → Closed days, **Download PDF** on a Z report): `web/src/lib/report-pdf.ts` lays the report's
+  `ReceiptLine`s on one 80 mm page with jsPDF (loaded only when used) and downloads it. It uses the PDF's built-in Courier,
+  so characters outside Latin-1 are swapped for plain ones (− → -); pictures are left out.
 
 ## Adding a database change
 

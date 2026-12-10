@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDownToLineIcon, ArrowUpFromLineIcon, LandmarkIcon, PrinterIcon, VaultIcon } from "lucide-react";
+import { ArrowDownToLineIcon, ArrowUpFromLineIcon, DownloadIcon, LandmarkIcon, PrinterIcon, VaultIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, newKey } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { fmtIn } from "@/lib/num";
 import { openDrawerForCash, printReceipt, type ReceiptLine } from "@/lib/device";
+import { downloadReportPdf } from "@/lib/report-pdf";
 import { cardLabel, METHOD_LABEL, TYPE_LABEL, type OrderType, type PayMethod } from "@/lib/pos";
 import { Numpad } from "@/components/numpad";
 import { Segmented } from "@/components/kit";
@@ -551,12 +552,21 @@ export async function printLines(lines: ReceiptLine[]): Promise<boolean> {
   }
 }
 
-/** A report shown on screen, as it prints: monospace, receipt width. `viewOnly`: no print buttons (Reports › Closed days). */
-export function ReportDialog({ lines, onClose, viewOnly }: { lines: ReceiptLine[] | null; onClose: () => void; viewOnly?: boolean }) {
+/**
+ * A report shown on screen, as it prints: monospace, receipt width. `viewOnly`: no print buttons (Reports › Closed days).
+ * `pdfName`: a Download PDF button that saves it under that name; `title` heads the dialog ("Report" otherwise).
+ */
+export function ReportDialog({ lines, onClose, viewOnly, title, pdfName }: { lines: ReceiptLine[] | null; onClose: () => void; viewOnly?: boolean; title?: string; pdfName?: string }) {
+  const [saving, setSaving] = useState(false);
+  const download = async () => {
+    if (!lines || !pdfName) return;
+    setSaving(true);
+    try { await downloadReportPdf(lines, pdfName); } catch { toast.error("Couldn't make the PDF. Try again."); } finally { setSaving(false); }
+  };
   return (
     <Dialog open={!!lines} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-sm">
-        <DialogHeader><DialogTitle>Report</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{title ?? "Report"}</DialogTitle></DialogHeader>
         <div className="print-area max-h-[65dvh] overflow-y-auto rounded-xl border bg-white px-4 py-3 font-mono text-[0.78rem] leading-relaxed text-black">
           {lines?.map((l, i) => l.rule ? <div key={i} className="my-1.5 border-t border-dashed border-black/40" /> : (
             <div key={i} className={cn("flex justify-between gap-3", l.align === "center" && "justify-center text-center", l.bold && "font-bold", l.size === "large" && "text-base", l.size === "small" && "text-[0.7rem]")}>
@@ -565,7 +575,10 @@ export function ReportDialog({ lines, onClose, viewOnly }: { lines: ReceiptLine[
           ))}
         </div>
         <DialogFooter>
-          {viewOnly ? <Button variant="outline" className="h-11" onClick={onClose}>Close</Button> : <>
+          {viewOnly ? <>
+            <Button variant="outline" className="h-11" onClick={onClose}>Close</Button>
+            {pdfName && <Button className="h-11" disabled={saving} onClick={() => void download()}><DownloadIcon /> {saving ? "Saving…" : "Download PDF"}</Button>}
+          </> : <>
             <Button variant="outline" className="h-11" onClick={() => window.print()}><PrinterIcon /> Browser print</Button>
             <Button className="h-11" onClick={() => lines && void printLines(lines)}><PrinterIcon /> Print</Button>
           </>}

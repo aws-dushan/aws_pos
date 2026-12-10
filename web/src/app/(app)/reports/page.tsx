@@ -103,6 +103,9 @@ const time = (s: string) => new Date(s).toLocaleString("en-GB", { day: "numeric"
 const money = (n: number) => fmtIn(n, 2);
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const shortDay = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const longDay = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+/** A Z report on screen (Closed days): its lines, the dialog's heading and the name its PDF downloads as. */
+type ZShown = { lines: ReceiptLine[]; title: string; file: string };
 
 /** Sales reports (REQ RPT-02 … RPT-06): a range of business days for this branch or all of mine; every table exports to Excel, CSV or PDF. Exceptions (RPT-03): discounts, voids, refunds, no-sales. */
 export default function ReportsPage() {
@@ -142,12 +145,22 @@ export default function ReportsPage() {
   const [actKind, setActKind] = useState<ActKind>("wastage");
   const [actView, setActView] = useState<ActView>("items");
   const act = useApi<Activity>(tab === "activity" ? `/reports/stock-activity?kind=${actKind}&from=${from}&to=${to}${where === "all" ? "&branches=all" : ""}` : null);
-  const [zLines, setZLines] = useState<ReceiptLine[] | null>(null);
+  const [zLines, setZLines] = useState<ZShown | null>(null);
   const zTitle = (code: string) => `${company?.name ?? ""} · ${code}`;
-  const zOf = (i: number): ReceiptLine[] | null => {
-    if (dayKind === "days") { const x = cd.data?.days[i]; return x?.z ? dayReportLines({ ...x.z, status: "closed", toBank: x.toBank ?? x.z.toBank, advances: x.advances ?? x.z.advances }, zTitle(x.branch)) : null; }
+  // A closed day's (or shift's) Z report, with the dialog's heading and the name its PDF downloads as.
+  const zOf = (i: number): ZShown | null => {
+    if (dayKind === "days") {
+      const x = cd.data?.days[i];
+      return x?.z ? {
+        lines: dayReportLines({ ...x.z, status: "closed", toBank: x.toBank ?? x.z.toBank, advances: x.advances ?? x.z.advances }, zTitle(x.branch)),
+        title: `Z report – ${x.branch}, ${shortDay(x.date)}`, file: `Z report - ${x.branch} - ${longDay(x.date)}`,
+      } : null;
+    }
     const x = cd.data?.shifts[i];
-    return x?.z ? shiftReportLines({ ...x.z, kind: "Z", toBank: x.toBank ?? x.z.toBank, advances: x.advances ?? x.z.advances }, zTitle(x.branch)) : null;
+    return x?.z ? {
+      lines: shiftReportLines({ ...x.z, kind: "Z", toBank: x.toBank ?? x.z.toBank, advances: x.advances ?? x.z.advances }, zTitle(x.branch)),
+      title: `Shift Z report – ${x.registerName}, ${shortDay(x.date)}`, file: `Shift Z report - ${x.branch} - ${x.registerName} - ${x.userName} - ${longDay(x.date)}`,
+    } : null;
   };
   // The bills shown: not yet in FACTS (waiting or failed; voids never go), and the search on number, cashier, platform order or method.
   const invRows = useMemo(() => {
@@ -592,7 +605,7 @@ export default function ReportsPage() {
           </StaggerItem>
 
           <ReceiptDialog orderId={receipt} onClose={() => setReceipt(null)} />
-          <ReportDialog lines={zLines} onClose={() => setZLines(null)} viewOnly />
+          <ReportDialog lines={zLines?.lines ?? null} title={zLines?.title} pdfName={zLines?.file} onClose={() => setZLines(null)} viewOnly />
           <StaggerItem>
             <p className="flex items-center gap-2 text-xs text-muted-foreground"><ScaleIcon className="size-3.5" /> Item sales are each line&apos;s share of what its order was paid (discounts and service charge spread), less items that came back. Payment methods and cashiers count money on the day it changed hands, so they can differ from sales when an order is paid on a later day.</p>
           </StaggerItem>

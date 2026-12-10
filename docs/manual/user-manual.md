@@ -527,6 +527,8 @@ Open **Reports**, pick **This branch** or **All my branches** and the dates (**T
 | Stock, Stock activity | Stock now; wastage, marketing, requests, deliveries and returns over the days, by item, by category or every line |
 | Finance invoices, Summary, Branch comparison, Closed days, Gross profit | Finance users only (FACTS posting right) |
 
+**Closed days**: click a day (or, under **Shifts**, a shift) to see its **Z report**. **Download PDF** saves it as it shows, receipt width, named by branch and day (for example *Z report - MARINA - 09 Dec 2026.pdf*); **Close** goes back to the list.
+
 ## Delivery platform report
 
 Shows each platform's orders, sales, refunds, commission and bank fee, and what it owes, for this branch or all the branches you work in. Where payouts are switched on, **Record payout** enters each payment received, and the report shows what each platform still owes.
