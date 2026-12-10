@@ -289,7 +289,7 @@ A shift's sales are the bills it took a payment for other than an advance; a bil
 
 ## Cash in and out
 
-With your shift open, tap **Cash in / out**, pick a tab, a reason, the amount, then **Record**.
+With your shift open, tap **Cash in / out**, pick a tab, a reason, the amount, then **Record**. No tab is picked when it opens: choose **Safe drop**, **Cash in**, **Cash out** or **Bank deposit** each time. Cash taken to the bank is always **Bank deposit**, never a safe drop with the slip number as its reason.
 
 ![Cash in or out: safe drop, cash in, cash out or bank deposit](images/cash-dialog.jpg)
 

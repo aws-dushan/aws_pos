@@ -314,7 +314,7 @@ export function Switch({ on, onChange, label, size = "md", disabled }: { on: boo
 
 /** A row of choices with a sliding highlight (AWS One's ActiveIndicator), e.g. Dine-in / Takeaway / Delivery. */
 export function Segmented<T extends string>({ id, value, options, onChange, className, size = "md" }: {
-  id: string; value: T; options: { value: T; label: React.ReactNode; icon?: IconType; disabled?: boolean }[]; onChange: (v: T) => void; className?: string; size?: "sm" | "md";
+  id: string; value: T | null; options: { value: T; label: React.ReactNode; icon?: IconType; disabled?: boolean }[]; onChange: (v: T) => void; className?: string; size?: "sm" | "md";
 }) {
   return (
     <div role="radiogroup" className={cn("inline-flex rounded-xl bg-muted p-1", className)}>

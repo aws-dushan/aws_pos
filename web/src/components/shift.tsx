@@ -196,7 +196,9 @@ const MOVE_REASONS = { in: ["Change from the safe", "Float top-up"], out: ["Supp
 export function CashMoveDialog({ shiftId, currency, onClose, onDone }: { shiftId: string | null; currency: string; onClose: () => void; onDone: () => void }) {
   const { can, me } = useSession();
   const canDeposit = can("day.deposit") || can("day.manage");
-  const [kind, setKind] = useState<"in" | "out" | "drop" | "deposit">("drop");
+  // No tab is picked when the dialog opens: the cashier chooses Safe drop, Cash in, Cash out or Bank deposit every time, so a bank
+  // deposit is not saved as a safe drop by leaving the first tab on.
+  const [kind, setKind] = useState<"in" | "out" | "drop" | "deposit" | null>(null);
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const [bagNo, setBagNo] = useState("");
@@ -206,7 +208,10 @@ export function CashMoveDialog({ shiftId, currency, onClose, onDone }: { shiftId
   const [toBank, setToBank] = useState(false);
   const deposit = kind === "deposit";
   const bank = kind === "in" && toBank;
-  const ready = Number(amount) > 0 && (deposit ? bagNo.trim() && takenBy.trim() : bank || reason.trim());
+  // Each time it opens: nothing picked, nothing typed.
+  const [openFor, setOpenFor] = useState(shiftId);
+  if (openFor !== shiftId) { setOpenFor(shiftId); setKind(null); setAmount(""); setReason(""); setBagNo(""); setTakenBy(""); setToBank(false); }
+  const ready = !!kind && Number(amount) > 0 && (deposit ? bagNo.trim() && takenBy.trim() : bank || reason.trim());
   async function submit() {
     setBusy(true);
     try {
@@ -216,7 +221,7 @@ export function CashMoveDialog({ shiftId, currency, onClose, onDone }: { shiftId
       // Money goes into or out of the drawer, so it opens.
       void openDrawerForCash();
       toast.success(bank ? "Cash in recorded, owed to the bank" : kind === "in" ? "Cash in recorded" : kind === "out" ? "Cash out recorded" : deposit ? "Bank deposit recorded" : "Safe drop recorded");
-      setAmount(""); setReason(""); setBagNo(""); setTakenBy(""); setToBank(false);
+      setKind(null); setAmount(""); setReason(""); setBagNo(""); setTakenBy(""); setToBank(false);
       onDone();
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   }
@@ -229,7 +234,9 @@ export function CashMoveDialog({ shiftId, currency, onClose, onDone }: { shiftId
             ...(canDeposit ? [{ value: "deposit" as const, label: "Bank deposit", icon: LandmarkIcon }] : [])]} />
         <div className="rounded-xl border bg-muted/50 px-4 py-3 text-right font-heading text-3xl font-semibold tabular-nums"><span className="mr-1 text-sm text-muted-foreground">{currency}</span>{amount || "0"}</div>
         <Numpad value={amount} onChange={setAmount} onEnter={() => { if (!busy && ready) void submit(); }} />
-        {deposit ? (
+        {!kind ? (
+          <p className="text-center text-sm text-muted-foreground">Pick what this is first: Safe drop, Cash in, Cash out or Bank deposit.</p>
+        ) : deposit ? (
           <>
             <Input value={bagNo} onChange={(e) => setBagNo(e.target.value)} maxLength={50} placeholder="Bag or bank slip number (required)" aria-required className="h-11" />
             <Input value={takenBy} onChange={(e) => setTakenBy(e.target.value)} placeholder="Taken by (name or cash-in-transit company)" className="h-11" />
