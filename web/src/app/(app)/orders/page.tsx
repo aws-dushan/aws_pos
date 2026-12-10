@@ -89,7 +89,13 @@ function Orders() {
                     </span>
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{o.items}</TableCell>
-                  <TableCell className="tabular-nums">{new Date(o.openedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</TableCell>
+                  <TableCell className="tabular-nums">
+                    {/* A collected future order: when it was collected (its bill's time), and underneath when it was taken. */}
+                    {new Date(o.futureRef && o.collectedAt ? o.collectedAt : o.openedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+                    {o.futureRef && o.collectedAt && (
+                      <div className="text-xs text-muted-foreground">taken {new Date(o.openedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</div>
+                    )}
+                  </TableCell>
                   <TableCell className="text-sm text-muted-foreground">{o.registerName ?? "Back office"} · {o.openedByName}</TableCell>
                   <TableCell className="text-right font-medium tabular-nums">
                     {money(o.total)}{o.refunded > 0 && <div className="text-xs font-normal text-violet-600">−{money(o.refunded)} refunded</div>}

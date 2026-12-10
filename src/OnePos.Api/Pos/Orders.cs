@@ -297,7 +297,8 @@ public static class Orders
                       -- A future order waiting for its day is on Future orders, not among the register's open orders.
                       and (@status is distinct from 'open' or o.future_status is distinct from 'waiting')
                       and (@term is null or o.number::text like @term or o.customer_name ilike @term or o.table_label ilike @term or o.customer_phone ilike @term)
-                    order by o.opened_at desc limit 500
+                    -- A collected future order stands where it was collected (its bill's day and number), not where it was taken.
+                    order by case when o.future_ref is not null and o.collected_at is not null then o.collected_at else o.opened_at end desc limit 500
                     """, new { branchId, day, status, term }, tx)).ToList();
                 return new { date = day, orders = rows };
             });
