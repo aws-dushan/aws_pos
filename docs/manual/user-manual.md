@@ -504,7 +504,7 @@ flowchart LR
 
 An item made from a BOM (e.g. a cappuccino) is wasted like any other item. On approval, ONE POS checks that the branch has its materials in FACTS, then FACTS first makes it from them (a repacking voucher, RPO50, as for a sale) and then moves it to the wastage location.
 
-**Requests**, **Deliveries** and **Returns** show the latest days: Requests the last 14, Deliveries the last **3 days**, **7 days** or **30 days**, Returns the last 30. To see other days, pick **From** and **To** above the list (only From: from that day to today). **Clear** goes back to the latest. Drafts always show on Requests.
+**Requests**, **Deliveries** and **Returns** show the latest days: Requests the last 14, Deliveries the last **3 days**, **7 days** or **30 days**, Returns the last 30. To see other days, pick the dates in the date box above the list (only the first: from that day to today). **Clear** in the box goes back to the latest; on Deliveries, picking 3, 7 or 30 days does too. Drafts always show on Requests.
 
 A wastage entry can be taken off the same day by whoever recorded it or by a manager, until it is approved. **Undo check-in** (manager, with a reason) changes only ONE POS, never FACTS.
 

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertTriangleIcon, CheckCircle2Icon, ClipboardListIcon, MegaphoneIcon, PackageIcon, PackageOpenIcon, SendIcon, Trash2Icon, TruckIcon, Undo2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { api, useApi } from "@/lib/api";
-import { DateFilter, NO_RANGE, rangeQuery, type DateRange } from "@/components/date-filter";
+import { DateFilter, NO_RANGE, rangeLabel, rangeQuery, type DateRange } from "@/components/date-filter";
 import { cn, timeAgo } from "@/lib/utils";
 import { fmtIn } from "@/lib/num";
 import { fmtQty, type Menu, type MenuItem } from "@/lib/pos";
@@ -295,11 +295,14 @@ function Deliveries() {
   if (!d.linked) return <EmptyState icon={TruckIcon} title="No ERP stock location" module="inv">Deliveries show here once this branch has its ERP stock location (Companies &amp; branches).</EmptyState>;
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">Transfers into {d.location} in the ERP. Check each one in when it arrives.</p>
-        {!filtered && <Segmented id="del-days" value={days} onChange={setDays} options={[{ value: "3", label: "3 days" }, { value: "7", label: "7 days" }, { value: "30", label: "30 days" }]} />}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* The latest days, or the days picked: picking 3, 7 or 30 days clears the dates. */}
+          <Segmented id="del-days" value={filtered ? null : days} onChange={(v) => { setDays(v); setRange(NO_RANGE); }} options={[{ value: "3", label: "3 days" }, { value: "7", label: "7 days" }, { value: "30", label: "30 days" }]} />
+          <DateFilter value={range} onChange={setRange} />
+        </div>
       </div>
-      <div className="mb-4"><DateFilter value={range} onChange={setRange} latest={`the last ${days} days`} /></div>
       {d.deliveries.length ? (
         <div className="space-y-3">
           {d.deliveries.map((x) => (
@@ -500,7 +503,10 @@ function Returns() {
         <p className="mt-2 text-xs text-muted-foreground">Short deliveries go back by themselves when a delivery is checked in (Deliveries).</p>
       </section>
       <section className="min-w-0">
-        <div className="mb-3"><DateFilter value={range} onChange={setRange} latest="the last 30 days" /></div>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-medium text-muted-foreground">{rangeLabel(range, "Last 30 days")} · {d.returns.length} line{d.returns.length === 1 ? "" : "s"}</p>
+          <DateFilter value={range} onChange={setRange} />
+        </div>
         {d.returns.length ? (
           <div className="surface divide-y">
             {d.returns.map((r) => <ReturnLine key={r.id} r={r} onCancel={records && r.source === "manual" ? () => void cancel(r) : undefined} />)}

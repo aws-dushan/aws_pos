@@ -13,7 +13,7 @@ import { EmptyState, ErrorNote, LoadingRows, ObjectStatus, SearchField, TONE } f
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ReportDialog } from "@/components/shift";
-import { DateFilter, NO_RANGE, rangeQuery, type DateRange } from "@/components/date-filter";
+import { DateFilter, NO_RANGE, rangeLabel, rangeQuery, type DateRange } from "@/components/date-filter";
 import type { ReceiptLine } from "@/lib/device";
 
 type Line = { id: string; itemCode: string; itemName: string; unit: string | null; qty: number; requestedQty: number | null; delivered: number | null };
@@ -195,7 +195,10 @@ export function StockRequests() {
         )}
       </section>
       <section className="min-w-0">
-        <div className="mb-3"><DateFilter value={range} onChange={setRange} latest="the last 14 days" /></div>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-medium text-muted-foreground">{rangeLabel(range, "Last 14 days")} · {d.requests.length} request{d.requests.length === 1 ? "" : "s"}</p>
+          <DateFilter value={range} onChange={setRange} />
+        </div>
         {d.requests.length ? (
           <div className="space-y-3">
             {d.requests.map((r) => <RequestCard key={r.id} r={r} onAgain={asks && d.enabled && r.approval !== "draft" ? () => again(r) : undefined}
