@@ -13,6 +13,7 @@ import { EmptyState, ErrorNote, LoadingRows, ObjectStatus, SearchField, TONE } f
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ReportDialog } from "@/components/shift";
+import { DateFilter, NO_RANGE, rangeQuery, type DateRange } from "@/components/date-filter";
 import type { ReceiptLine } from "@/lib/device";
 
 type Line = { id: string; itemCode: string; itemName: string; unit: string | null; qty: number; requestedQty: number | null; delivered: number | null };
@@ -67,7 +68,10 @@ export function StockRequests() {
   const asks = can("pos.sell") || can("kitchen.view");
   // A request opened for printing (receipt printer or the browser's print).
   const [printing, setPrinting] = useState<ReceiptLine[] | null>(null);
-  const list = useApi<{ enabled: boolean; location: string | null; approver: string | null; preapproved: boolean; stores: { code: string; name: string }[]; requests: Request[] }>("/stock/requests?days=14");
+  // The list: the latest 14 days, or the days picked (From–To; Clear goes back to the latest). Drafts always show.
+  const [range, setRange] = useState<DateRange>(NO_RANGE);
+  const filtered = range.from !== "" || range.to !== "";
+  const list = useApi<{ enabled: boolean; location: string | null; approver: string | null; preapproved: boolean; stores: { code: string; name: string }[]; requests: Request[] }>(`/stock/requests?days=14${rangeQuery(range)}`);
   useLiveEvent(["stock.changed"], () => list.reload());
   const [store, setStore] = useState("");
   const [neededBy, setNeededBy] = useState(tomorrow);
@@ -191,6 +195,7 @@ export function StockRequests() {
         )}
       </section>
       <section className="min-w-0">
+        <div className="mb-3"><DateFilter value={range} onChange={setRange} latest="the last 14 days" /></div>
         {d.requests.length ? (
           <div className="space-y-3">
             {d.requests.map((r) => <RequestCard key={r.id} r={r} onAgain={asks && d.enabled && r.approval !== "draft" ? () => again(r) : undefined}
@@ -198,7 +203,7 @@ export function StockRequests() {
                 onCancel={asks && (r.approval === "waiting" || r.approval === "draft") ? () => void cancel(r) : undefined}
                 onPrint={() => setPrinting(requestLines(r, company?.name ?? "", branch?.name ?? "", d.location))} />)}
           </div>
-        ) : <EmptyState icon={ClipboardListIcon} title="No requests in the last 14 days" module="inv">{asks && d.enabled ? "Make one on the left." : "Requests appear here."}</EmptyState>}
+        ) : <EmptyState icon={ClipboardListIcon} title={filtered ? "No requests in these days" : "No requests in the last 14 days"} module="inv">{asks && d.enabled ? "Make one on the left." : "Requests appear here."}</EmptyState>}
       </section>
       <ReportDialog lines={printing} onClose={() => setPrinting(null)} />
     </div>

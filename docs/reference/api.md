@@ -54,7 +54,7 @@
 | PUT | `/api/branches/{id:guid}/price-posting` | branch.manage | src/OnePos.Api/Platform/CompanyEndpoints.cs:279 |
 | GET | `/api/branches/{id:guid}/receipt` | branch.manage | src/OnePos.Api/Pos/Branding.cs:174 |
 | PUT | `/api/branches/{id:guid}/receipt` | branch.manage | src/OnePos.Api/Pos/Branding.cs:189 |
-| PUT | `/api/branches/{id:guid}/request-approval` | branch.manage | src/OnePos.Api/Pos/StockRequests.cs:524 |
+| PUT | `/api/branches/{id:guid}/request-approval` | branch.manage | src/OnePos.Api/Pos/StockRequests.cs:527 |
 | PUT | `/api/branches/{id:guid}/wastage-approval` | branch.manage | src/OnePos.Api/Platform/CompanyEndpoints.cs:246 |
 
 ## cash-bank
@@ -80,8 +80,8 @@
 | GET | `/api/companies/{companyId:guid}/facts/salesmen` | users.manage | src/OnePos.Api/Platform/UserEndpoints.cs:87 |
 | GET | `/api/companies/{companyId:guid}/number-series` |  | src/OnePos.Api/Platform/NumberSeries.cs:53 |
 | PUT | `/api/companies/{companyId:guid}/number-series` |  | src/OnePos.Api/Platform/NumberSeries.cs:79 |
-| GET | `/api/companies/{companyId:guid}/request-stores` | branch.manage | src/OnePos.Api/Pos/StockRequests.cs:487 |
-| PUT | `/api/companies/{companyId:guid}/request-stores` | branch.manage | src/OnePos.Api/Pos/StockRequests.cs:497 |
+| GET | `/api/companies/{companyId:guid}/request-stores` | branch.manage | src/OnePos.Api/Pos/StockRequests.cs:490 |
+| PUT | `/api/companies/{companyId:guid}/request-stores` | branch.manage | src/OnePos.Api/Pos/StockRequests.cs:500 |
 | PUT | `/api/companies/{companyId:guid}/rewards` |  | src/OnePos.Api/Pos/Rewards.cs:268 |
 | GET | `/api/companies/{companyId:guid}/roles` | users.manage | src/OnePos.Api/Platform/UserEndpoints.cs:220 |
 | POST | `/api/companies/{companyId:guid}/roles` | users.manage | src/OnePos.Api/Platform/UserEndpoints.cs:230 |
@@ -404,10 +404,10 @@
 
 | Method | Path | Checks | Source |
 | --- | --- | --- | --- |
-| GET | `/api/requests/approvals` |  | src/OnePos.Api/Pos/StockRequests.cs:408 |
-| POST | `/api/requests/approvals/{id:guid}/approve` |  | src/OnePos.Api/Pos/StockRequests.cs:447 |
-| POST | `/api/requests/approvals/{id:guid}/reject` |  | src/OnePos.Api/Pos/StockRequests.cs:468 |
-| POST | `/api/requests/approvals/approve` |  | src/OnePos.Api/Pos/StockRequests.cs:457 |
+| GET | `/api/requests/approvals` |  | src/OnePos.Api/Pos/StockRequests.cs:411 |
+| POST | `/api/requests/approvals/{id:guid}/approve` |  | src/OnePos.Api/Pos/StockRequests.cs:450 |
+| POST | `/api/requests/approvals/{id:guid}/reject` |  | src/OnePos.Api/Pos/StockRequests.cs:471 |
+| POST | `/api/requests/approvals/approve` |  | src/OnePos.Api/Pos/StockRequests.cs:460 |
 
 ## reservations
 
@@ -423,9 +423,9 @@
 
 | Method | Path | Checks | Source |
 | --- | --- | --- | --- |
-| GET | `/api/returns/approvals` |  | src/OnePos.Api/Pos/StockReturns.cs:322 |
-| POST | `/api/returns/approvals/approve` |  | src/OnePos.Api/Pos/StockReturns.cs:339 |
-| POST | `/api/returns/approvals/reject` |  | src/OnePos.Api/Pos/StockReturns.cs:396 |
+| GET | `/api/returns/approvals` |  | src/OnePos.Api/Pos/StockReturns.cs:325 |
+| POST | `/api/returns/approvals/approve` |  | src/OnePos.Api/Pos/StockReturns.cs:342 |
+| POST | `/api/returns/approvals/reject` |  | src/OnePos.Api/Pos/StockReturns.cs:399 |
 
 ## rewards
 
@@ -465,24 +465,24 @@
 
 | Method | Path | Checks | Source |
 | --- | --- | --- | --- |
-| GET | `/api/stock/deliveries` | kitchen.view, facts.post, pos.sell | src/OnePos.Api/Pos/Stock.cs:309 |
-| POST | `/api/stock/deliveries/check` | kitchen.view, pos.sell | src/OnePos.Api/Pos/Stock.cs:371 |
-| POST | `/api/stock/deliveries/uncheck` | day.manage | src/OnePos.Api/Pos/Stock.cs:427 |
-| GET | `/api/stock/requests` | kitchen.view, facts.post, pos.sell | src/OnePos.Api/Pos/StockRequests.cs:325 |
-| POST | `/api/stock/requests` |  | src/OnePos.Api/Pos/StockRequests.cs:377 |
-| PUT | `/api/stock/requests/{id:guid}` |  | src/OnePos.Api/Pos/StockRequests.cs:380 |
-| POST | `/api/stock/requests/{id:guid}/cancel` | day.manage | src/OnePos.Api/Pos/StockRequests.cs:383 |
-| GET | `/api/stock/requests/items` | kitchen.view, pos.sell | src/OnePos.Api/Pos/StockRequests.cs:349 |
-| GET | `/api/stock/returns` | kitchen.view, facts.post, pos.sell | src/OnePos.Api/Pos/StockReturns.cs:242 |
-| POST | `/api/stock/returns` | kitchen.view, pos.sell | src/OnePos.Api/Pos/StockReturns.cs:276 |
-| POST | `/api/stock/returns/{id:guid}/cancel` | day.manage | src/OnePos.Api/Pos/StockReturns.cs:302 |
-| GET | `/api/stock/returns/items` | kitchen.view, pos.sell | src/OnePos.Api/Pos/StockReturns.cs:265 |
-| GET | `/api/stock/wastage` | kitchen.view, facts.post, pos.sell | src/OnePos.Api/Pos/Stock.cs:66 |
-| POST | `/api/stock/wastage` | kitchen.view, pos.sell | src/OnePos.Api/Pos/Stock.cs:96 |
-| POST | `/api/stock/wastage/{id:guid}/posted` | facts.post, day.manage | src/OnePos.Api/Pos/Stock.cs:291 |
-| POST | `/api/stock/wastage/{id:guid}/void` | day.manage | src/OnePos.Api/Pos/Stock.cs:172 |
-| GET | `/api/stock/wastage/moves` | kitchen.view, facts.post, pos.sell | src/OnePos.Api/Pos/Stock.cs:199 |
-| POST | `/api/stock/wastage/send` | facts.post, day.manage | src/OnePos.Api/Pos/Stock.cs:273 |
+| GET | `/api/stock/deliveries` | kitchen.view, facts.post, pos.sell | src/OnePos.Api/Pos/Stock.cs:322 |
+| POST | `/api/stock/deliveries/check` | kitchen.view, pos.sell | src/OnePos.Api/Pos/Stock.cs:386 |
+| POST | `/api/stock/deliveries/uncheck` | day.manage | src/OnePos.Api/Pos/Stock.cs:442 |
+| GET | `/api/stock/requests` | kitchen.view, facts.post, pos.sell | src/OnePos.Api/Pos/StockRequests.cs:326 |
+| POST | `/api/stock/requests` |  | src/OnePos.Api/Pos/StockRequests.cs:380 |
+| PUT | `/api/stock/requests/{id:guid}` |  | src/OnePos.Api/Pos/StockRequests.cs:383 |
+| POST | `/api/stock/requests/{id:guid}/cancel` | day.manage | src/OnePos.Api/Pos/StockRequests.cs:386 |
+| GET | `/api/stock/requests/items` | kitchen.view, pos.sell | src/OnePos.Api/Pos/StockRequests.cs:352 |
+| GET | `/api/stock/returns` | kitchen.view, facts.post, pos.sell | src/OnePos.Api/Pos/StockReturns.cs:243 |
+| POST | `/api/stock/returns` | kitchen.view, pos.sell | src/OnePos.Api/Pos/StockReturns.cs:279 |
+| POST | `/api/stock/returns/{id:guid}/cancel` | day.manage | src/OnePos.Api/Pos/StockReturns.cs:305 |
+| GET | `/api/stock/returns/items` | kitchen.view, pos.sell | src/OnePos.Api/Pos/StockReturns.cs:268 |
+| GET | `/api/stock/wastage` | kitchen.view, facts.post, pos.sell | src/OnePos.Api/Pos/Stock.cs:79 |
+| POST | `/api/stock/wastage` | kitchen.view, pos.sell | src/OnePos.Api/Pos/Stock.cs:109 |
+| POST | `/api/stock/wastage/{id:guid}/posted` | facts.post, day.manage | src/OnePos.Api/Pos/Stock.cs:304 |
+| POST | `/api/stock/wastage/{id:guid}/void` | day.manage | src/OnePos.Api/Pos/Stock.cs:185 |
+| GET | `/api/stock/wastage/moves` | kitchen.view, facts.post, pos.sell | src/OnePos.Api/Pos/Stock.cs:212 |
+| POST | `/api/stock/wastage/send` | facts.post, day.manage | src/OnePos.Api/Pos/Stock.cs:286 |
 
 ## tables
 

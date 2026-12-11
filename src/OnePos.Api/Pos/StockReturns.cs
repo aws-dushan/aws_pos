@@ -239,15 +239,18 @@ public static class StockReturns
     public static void Map(RouteGroupBuilder api)
     {
         // The Returns tab: the branch's returns (both kinds) over the last days, and who approves them.
-        api.MapGet("/stock/returns", async (HttpContext http, Db db, int? days) =>
+        // From–To: the business days the returns were made on; default the last 30 days.
+        api.MapGet("/stock/returns", async (HttpContext http, Db db, int? days, DateOnly? from, DateOnly? to) =>
         {
             var scope = await http.ScopeAsync(db);
             if (!scope.Can("kitchen.view") && !scope.Can("facts.post")) scope.Require("pos.sell");
             return await db.Company(scope.CompanyId, async (c, tx) =>
             {
                 var s = await WastageApproval.SetupAsync(c, tx, scope.Branch);
-                var rows = await c.QueryAsync<ReturnRow>($"{RowSql} where r.branch_id = @b and r.recorded_at >= now() - make_interval(days => @days) order by r.recorded_at desc",
-                    new { b = scope.Branch, days = Math.Clamp(days ?? 30, 1, 180) }, tx);
+                var tz = await c.ExecuteScalarAsync<string>("select time_zone from branch where id = @b", new { b = scope.Branch }, tx);
+                var (f, t) = Stock.ListDays(from, to, days, 30, BusinessClock.Today(tz!));
+                var rows = await c.QueryAsync<ReturnRow>($"{RowSql} where r.branch_id = @b and r.business_date between @f and @t order by r.recorded_at desc",
+                    new { b = scope.Branch, f, t }, tx);
                 var approver = s.ApproverId is { } a ? await c.ExecuteScalarAsync<string?>("select display_name from app_user where id = @a", new { a }, tx) : null;
                 return new
                 {

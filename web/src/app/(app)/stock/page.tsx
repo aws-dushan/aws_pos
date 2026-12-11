@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertTriangleIcon, CheckCircle2Icon, ClipboardListIcon, MegaphoneIcon, PackageIcon, PackageOpenIcon, SendIcon, Trash2Icon, TruckIcon, Undo2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { api, useApi } from "@/lib/api";
+import { DateFilter, NO_RANGE, rangeQuery, type DateRange } from "@/components/date-filter";
 import { cn, timeAgo } from "@/lib/utils";
 import { fmtIn } from "@/lib/num";
 import { fmtQty, type Menu, type MenuItem } from "@/lib/pos";
@@ -281,8 +282,11 @@ function Deliveries() {
   const { can } = useSession();
   const checks = can("pos.sell") || can("kitchen.view");
   const [days, setDays] = useState<"3" | "7" | "30">("7");
+  // The latest days (3, 7 or 30), or the days picked (From–To; Clear goes back to the latest).
+  const [range, setRange] = useState<DateRange>(NO_RANGE);
+  const filtered = range.from !== "" || range.to !== "";
   const list = useApi<{ linked: boolean; location: string | null; returnApprover: string | null; deliveries: Delivery[];
-    requests: { docType: string; docNo: string; typeName: string | null; date: string; fromName: string | null; from: string; narration: string | null; totalQty: number; items: number }[] }>(`/stock/deliveries?days=${days}`);
+    requests: { docType: string; docNo: string; typeName: string | null; date: string; fromName: string | null; from: string; narration: string | null; totalQty: number; items: number }[] }>(`/stock/deliveries?days=${days}${rangeQuery(range)}`);
   useLiveEvent(["stock.changed"], () => list.reload());
   const [checking, setChecking] = useState<Delivery | null>(null);
   const d = list.data;
@@ -293,8 +297,9 @@ function Deliveries() {
     <div>
       <div className="mb-4 flex items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">Transfers into {d.location} in the ERP. Check each one in when it arrives.</p>
-        <Segmented id="del-days" value={days} onChange={setDays} options={[{ value: "3", label: "3 days" }, { value: "7", label: "7 days" }, { value: "30", label: "30 days" }]} />
+        {!filtered && <Segmented id="del-days" value={days} onChange={setDays} options={[{ value: "3", label: "3 days" }, { value: "7", label: "7 days" }, { value: "30", label: "30 days" }]} />}
       </div>
+      <div className="mb-4"><DateFilter value={range} onChange={setRange} latest={`the last ${days} days`} /></div>
       {d.deliveries.length ? (
         <div className="space-y-3">
           {d.deliveries.map((x) => (
@@ -452,7 +457,10 @@ type Returnable = { code: string; name: string; type: string | null; unit: strin
 function Returns() {
   const { can } = useSession();
   const records = can("pos.sell") || can("kitchen.view");
-  const list = useApi<{ linked: boolean; location: string | null; canReturn: boolean; approver: string | null; returns: Return[] }>("/stock/returns?days=30");
+  // The latest 30 days, or the days picked (From–To; Clear goes back to the latest).
+  const [range, setRange] = useState<DateRange>(NO_RANGE);
+  const filtered = range.from !== "" || range.to !== "";
+  const list = useApi<{ linked: boolean; location: string | null; canReturn: boolean; approver: string | null; returns: Return[] }>(`/stock/returns?days=30${rangeQuery(range)}`);
   const items = useApi<Returnable[]>(records ? "/stock/returns/items" : null);
   useLiveEvent(["stock.changed"], () => list.reload());
   const [q, setQ] = useState("");
@@ -491,12 +499,13 @@ function Returns() {
           : "Returns need an approver: set this branch's wastage approver and their FACTS username (Companies & branches)."}</p>
         <p className="mt-2 text-xs text-muted-foreground">Short deliveries go back by themselves when a delivery is checked in (Deliveries).</p>
       </section>
-      <section>
+      <section className="min-w-0">
+        <div className="mb-3"><DateFilter value={range} onChange={setRange} latest="the last 30 days" /></div>
         {d.returns.length ? (
           <div className="surface divide-y">
             {d.returns.map((r) => <ReturnLine key={r.id} r={r} onCancel={records && r.source === "manual" ? () => void cancel(r) : undefined} />)}
           </div>
-        ) : <EmptyState icon={Undo2Icon} title="Nothing sent back in the last 30 days" module="inv">{records ? "Find an item on the left to send it back." : "Returns appear here."}</EmptyState>}
+        ) : <EmptyState icon={Undo2Icon} title={filtered ? "Nothing sent back in these days" : "Nothing sent back in the last 30 days"} module="inv">{records ? "Find an item on the left to send it back." : "Returns appear here."}</EmptyState>}
       </section>
       <ReturnItemDialog item={item} approver={d.approver} onClose={() => setItem(null)} onDone={() => { setItem(null); list.reload(); }} />
     </div>

@@ -322,7 +322,8 @@ public static class StockRequests
     public static void Map(RouteGroupBuilder api)
     {
         // The Requests tab: the branch's requests over the last days, the stores it can ask, and who approves.
-        api.MapGet("/stock/requests", async (HttpContext http, Db db, FactsSync facts, int? days) =>
+        // From–To: the business days the requests were made on (drafts always show); default the last 14 days.
+        api.MapGet("/stock/requests", async (HttpContext http, Db db, FactsSync facts, int? days, DateOnly? from, DateOnly? to) =>
         {
             var scope = await http.ScopeAsync(db);
             if (!scope.Can("kitchen.view") && !scope.Can("facts.post")) scope.Require("pos.sell");
@@ -330,11 +331,13 @@ public static class StockRequests
             {
                 var s = await SetupAsync(c, tx, scope.Branch);
                 var st = (await c.QueryAsync<(string Code, string Name)>("select code, name from request_store where is_active order by name", null, tx)).ToList();
+                var tz = await c.ExecuteScalarAsync<string>("select time_zone from branch where id = @b", new { b = scope.Branch }, tx);
+                var (f, t) = Stock.ListDays(from, to, days, 14, BusinessClock.Today(tz!));
                 var rs = (await c.QueryAsync<RequestRow>($"""
-                    {RowSql} where r.branch_id = @b and (r.approval = 'draft' or r.requested_at >= now() - make_interval(days => @days))
+                    {RowSql} where r.branch_id = @b and (r.approval = 'draft' or r.business_date between @f and @t)
                     order by r.approval = 'draft' desc, r.requested_at desc
                     """,
-                    new { b = scope.Branch, days = Math.Clamp(days ?? 14, 1, 180) }, tx)).ToList();
+                    new { b = scope.Branch, f, t }, tx)).ToList();
                 return (s, st, rs, await LinesAsync(c, tx, rs.Select(r => r.Id).ToArray()));
             });
             var delivered = await DeliveredAsync(facts, scope.CompanyId, rows.Select(r => r.ErpDoc));

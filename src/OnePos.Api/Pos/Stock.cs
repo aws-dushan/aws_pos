@@ -23,6 +23,19 @@ public static class Stock
     public sealed record CheckBody(string DocType, string DocNo, bool AllOk, Difference[]? Differences, string? Note);
     public sealed record UncheckBody(string DocType, string DocNo, string Reason);
 
+    /// <summary>
+    /// The days a Stock tab lists (Requests, Deliveries, Returns): From–To when given (business days, both included, at most a year),
+    /// else the last `days` up to today (the tab's default).
+    /// </summary>
+    internal static (DateOnly From, DateOnly To) ListDays(DateOnly? from, DateOnly? to, int? days, int fallback, DateOnly today)
+    {
+        var t = to ?? today;
+        var f = from ?? t.AddDays(-Math.Clamp(days ?? fallback, 1, 366));
+        if (f > t) (f, t) = (t, f);
+        if (t.DayNumber - f.DayNumber > 366) f = t.AddDays(-366);
+        return (f, t);
+    }
+
     private static readonly string[] Reasons = ["expired", "damaged", "quality", "returned", "staff", "calibration", "other"];
     private static readonly string[] MarketingReasons = ["tasting", "promotion", "influencer", "gift", "other"];
 
@@ -306,14 +319,16 @@ public static class Stock
         });
 
         // Transfers into this branch's FACTS location over the last days (read from FACTS), with the branch's check of each.
-        api.MapGet("/stock/deliveries", async (HttpContext http, Db db, FactsSync facts, int? days) =>
+        api.MapGet("/stock/deliveries", async (HttpContext http, Db db, FactsSync facts, int? days, DateOnly? from, DateOnly? to) =>
         {
             var scope = await http.ScopeAsync(db);
             if (!scope.Can("kitchen.view") && !scope.Can("facts.post")) scope.Require("pos.sell");
             var (loc, tz) = await db.Company(scope.CompanyId, (c, tx) => c.QuerySingleAsync<(string? Loc, string Tz)>("select erp_location_code, time_zone from branch where id = @b", new { b = scope.Branch }, tx));
             if (loc is null) return Results.Ok(new { linked = false, location = (string?)null, deliveries = Array.Empty<object>() });
-            // FACTS keeps local times: from the start of the branch's day, that many days back.
-            var since = BusinessClock.Today(tz).AddDays(-Math.Clamp(days ?? 7, 1, 60)).ToDateTime(TimeOnly.MinValue);
+            // FACTS keeps local times: from the start of the first day to the end of the last (default: the last 7 days).
+            var (fd, td) = ListDays(from, to, days, 7, BusinessClock.Today(tz));
+            var since = fd.ToDateTime(TimeOnly.MinValue);
+            var until = td.AddDays(1).ToDateTime(TimeOnly.MinValue);
             List<(string DocType, string DocNo, DateTime DocDate, string From, string? FromName, string? Narration, decimal Qty, DateTime? PostedAt, bool MovesStock, string? TypeName)> heads;
             List<(string DocType, string DocNo, int SrNo, string Code, string Name, decimal Qty, string? Unit)> lines;
             await using (var f = await facts.OpenAsync(scope.CompanyId))
@@ -324,13 +339,13 @@ public static class Stock
                            cast(case when isnull(dm.DM_UPDATE_STOCK, 0) = 1 then 1 else 0 end as bit), dm.DM_DESC
                     from TRANSFER_HEADER h left join LOCATION_MASTER l on l.LOC_DOCNO = h.TSF_LOCATION_FM_DOCNO
                     left join DOCUMENT_MASTER dm on dm.DM_DOCNO = h.TSF_DOCTYPE
-                    where h.TSF_LOCATION_TO_DOCNO = @loc and h.TSF_DOCDATE >= @since order by h.TSF_DOCDATE desc
-                    """, new { loc, since }, commandTimeout: 60)).ToList();
+                    where h.TSF_LOCATION_TO_DOCNO = @loc and h.TSF_DOCDATE >= @since and h.TSF_DOCDATE < @until order by h.TSF_DOCDATE desc
+                    """, new { loc, since, until }, commandTimeout: 60)).ToList();
                 lines = heads.Count == 0 ? [] : (await f.QueryAsync<(string, string, int, string, string, decimal, string?)>("""
                     select d.TSFDET_DOCTYPE, d.TSFDET_DOCNO, d.TSFDET_DOCSRNO, ltrim(rtrim(d.TSFDET_STOCK_DOCNO)), d.TSFDET_STOCK_DESC, d.TSFDET_QTY, d.TSFDET_UNIT_DOCNO
                     from TRANSFER_DETAILS d join TRANSFER_HEADER h on h.TSF_FYCODE = d.TSFDET_FYCODE and h.TSF_DOCTYPE = d.TSFDET_DOCTYPE and h.TSF_DOCNO = d.TSFDET_DOCNO
-                    where h.TSF_LOCATION_TO_DOCNO = @loc and h.TSF_DOCDATE >= @since
-                    """, new { loc, since }, commandTimeout: 60)).ToList();
+                    where h.TSF_LOCATION_TO_DOCNO = @loc and h.TSF_DOCDATE >= @since and h.TSF_DOCDATE < @until
+                    """, new { loc, since, until }, commandTimeout: 60)).ToList();
             }
             var checks = (await db.Company(scope.CompanyId, (c, tx) => c.QueryAsync<(string DocType, string DocNo, string By, DateTime At, bool AllOk, string? Differences, string? Note)>("""
                 select d.erp_doc_type, d.erp_doc_no, u.display_name, d.checked_at, d.all_ok, d.differences::text, d.note
